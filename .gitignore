@@ -7,9 +7,10 @@
 *.token
 databricks.cfg
 
-# Bloc de notas / procesos locales
+# Bloc de notas / procesos y documentación local
 procesos/
 scratch/
+docs/
 
 # ==============================================================================
 # Python & Entornos Virtuales
