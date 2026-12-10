@@ -92,3 +92,10 @@ wandb/
 *~
 .DS_Store
 Thumbs.db
+
+# ==============================================================================
+# Herramientas Locales de Agentes IA y Knowledge Graph
+# ==============================================================================
+.agents/
+graphify-out/
+.graphify_*
