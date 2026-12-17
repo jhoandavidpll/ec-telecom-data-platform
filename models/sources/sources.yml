@@ -2,17 +2,17 @@ version: 2
 
 sources:
   - name: arcotel_sma
-    description: "Capa Raw cruda de ARCOTEL para Servicio Móvil Avanzado (SMA) en Databricks Unity Catalog"
-    # Estrategia de ambientes:
-    # - dev lee ec_telecom_dev.raw_arcotel
-    # - qas lee ec_telecom_prd.raw_arcotel (valida cambios en PR sin duplicar descargas)
-    # - prd lee ec_telecom_prd.raw_arcotel
+    description: "Persistent Staging Area (PSA) cruda de ARCOTEL para Servicio Móvil Avanzado (SMA) en Databricks Unity Catalog"
+    # Estrategia de ambientes (Diseño B — separación estricta de ownership):
+    # - Python escribe tablas Delta crudas + Volume Parquet exclusivamente en psa_arcotel
+    # - dbt lee psa_arcotel y construye vistas raw_* en bronze_arcotel
+    # - dev lee ec_telecom_dev.psa_arcotel; qas y prd leen ec_telecom_prd.psa_arcotel
     database: "{{ env_var('DATABRICKS_CATALOG_PRD', 'ec_telecom_prd') if target.name == 'qas' else target.catalog }}"
-    schema: raw_arcotel
+    schema: psa_arcotel
     tables:
       - name: sma_lineas_servicio
-        description: "Líneas activas del SMA por operadora, servicio y densidad (ARCOTEL 1.1.1)"
+        description: "Líneas activas del SMA por operadora, servicio y densidad (ARCOTEL 1.1.1 — cruda 1:1)"
       - name: sma_lineas_modalidad
-        description: "Líneas activas del SMA por modalidad pospago vs prepago (ARCOTEL 1.1.2)"
+        description: "Líneas activas del SMA por modalidad pospago vs prepago (ARCOTEL 1.1.2 — cruda 1:1)"
       - name: sma_lineas_tecnologia
-        description: "Líneas activas del SMA por tecnología 2G, 3G, 4G, 5G (ARCOTEL 1.1.3)"
+        description: "Líneas activas del SMA por tecnología 2G, 3G, 4G, 5G (ARCOTEL 1.1.3 — cruda 1:1)"

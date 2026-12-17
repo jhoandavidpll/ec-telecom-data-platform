@@ -1,22 +1,22 @@
 # Databricks notebook source
 # ==============================================================================
-# 01 — Registro de Tablas Raw (Delta Lake) para ARCOTEL en Unity Catalog
+# 01 — Registro de Tablas PSA (Delta Lake) para ARCOTEL en Unity Catalog
 # ==============================================================================
 #
 # Propósito:
 #   Lee los archivos Parquet más recientes depositados en Unity Catalog Volumes
 #   por el pipeline de ingesta de ARCOTEL y los registra/actualiza como tablas
-#   Delta Lake gestionadas en `{catalog}.raw_arcotel`.
+#   Delta Lake gestionadas en `{catalog}.psa_arcotel` (Persistent Staging Area).
 #
 # Arquitectura 3-niveles Unity Catalog (aislamiento por ambiente en Catálogo):
-#   - DEV: `ec_telecom_dev.raw_arcotel.<tabla>`
-#   - QAS: `ec_telecom_qas.raw_arcotel.<tabla>`
-#   - PRD: `ec_telecom_prd.raw_arcotel.<tabla>`
+#   - DEV: `ec_telecom_dev.psa_arcotel.<tabla>`
+#   - QAS: `ec_telecom_qas.psa_arcotel.<tabla>`
+#   - PRD: `ec_telecom_prd.psa_arcotel.<tabla>`
 #
 # Tablas registradas:
-#   - ec_telecom_{env}.raw_arcotel.sma_lineas_servicio   (Reporte 1.1.1)
-#   - ec_telecom_{env}.raw_arcotel.sma_lineas_modalidad  (Reporte 1.1.2)
-#   - ec_telecom_{env}.raw_arcotel.sma_lineas_tecnologia (Reporte 1.1.3)
+#   - ec_telecom_{env}.psa_arcotel.sma_lineas_servicio   (Reporte 1.1.1)
+#   - ec_telecom_{env}.psa_arcotel.sma_lineas_modalidad  (Reporte 1.1.2)
+#   - ec_telecom_{env}.psa_arcotel.sma_lineas_tecnologia (Reporte 1.1.3)
 # ==============================================================================
 
 import logging
@@ -42,18 +42,18 @@ if env not in VALID_ENVS:
     raise ValueError(f"Ambiente no válido: '{env}'. Opciones permitidas: {VALID_ENVS}")
 
 catalog_name = os.getenv(f"DATABRICKS_CATALOG_{env.upper()}", f"{catalog_prefix}_{env}").strip()
-schema_name = "raw_arcotel"
-volume_name = "landing"
+schema_name = "psa_arcotel"
+volume_name = "files"
 full_schema = f"{catalog_name}.{schema_name}"
 
-logger.info("Iniciando registro Raw Delta para ambiente: %s en %s", env.upper(), full_schema)
+logger.info("Iniciando registro PSA Delta para ambiente: %s en %s", env.upper(), full_schema)
 
 # COMMAND ----------
 # 2. Crear catálogo, esquema y volumen si no existen
 try:
     spark.sql(f"CREATE CATALOG IF NOT EXISTS `{catalog_name}` COMMENT 'Catálogo {env.upper()} — EC Telecom Data Platform'")  # noqa: F821
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{catalog_name}`.`{schema_name}` COMMENT 'Capa Raw cruda de ARCOTEL ({env.upper()})'")  # noqa: F821
-    spark.sql(f"CREATE VOLUME IF NOT EXISTS `{catalog_name}`.`{schema_name}`.`{volume_name}` COMMENT 'Volumen landing de archivos Parquet'")  # noqa: F821
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{catalog_name}`.`{schema_name}` COMMENT 'Persistent Staging Area (PSA) cruda de ARCOTEL ({env.upper()})'")  # noqa: F821
+    spark.sql(f"CREATE VOLUME IF NOT EXISTS `{catalog_name}`.`{schema_name}`.`{volume_name}` COMMENT 'Volumen PSA inmutable de archivos Parquet'")  # noqa: F821
     logger.info("Estructura Unity Catalog verificada: %s.%s", full_schema, volume_name)
 except NameError:
     logger.warning("Sesión 'spark' no detectada. Modo offline/simulación.")

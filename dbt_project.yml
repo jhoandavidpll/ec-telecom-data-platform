@@ -16,7 +16,7 @@ clean-targets:
 
 vars:
   # Esquemas canónicos por capa dentro del catálogo de cada ambiente (ec_telecom_{dev,qas,prd})
-  raw_arcotel_schema: "raw_arcotel"
+  psa_arcotel_schema: "psa_arcotel"
   bronze_arcotel_schema: "bronze_arcotel"
   silver_rv_schema: "silver_rv"
   silver_bv_schema: "silver_bv"

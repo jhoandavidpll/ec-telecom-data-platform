@@ -32,10 +32,10 @@ def test_resolve_catalog_name(monkeypatch):
 
 
 def test_parse_volume_coordinates():
-    assert parse_volume_coordinates("/Volumes/ec_telecom_dev/raw_arcotel/landing/sma/file.parquet") == (
+    assert parse_volume_coordinates("/Volumes/ec_telecom_dev/psa_arcotel/files/sma/file.parquet") == (
         "ec_telecom_dev",
-        "raw_arcotel",
-        "landing",
+        "psa_arcotel",
+        "files",
     )
     assert parse_volume_coordinates("dbfs:/FileStore/dev/file.parquet") is None
 
@@ -52,7 +52,7 @@ def test_uploader_force_local_overrides_credentials(tmp_path):
 
     dest = uploader.upload(
         file_buffer=io.BytesIO(b"parquet-bytes"),
-        destination_path="/Volumes/{catalog}/raw_arcotel/landing/{domain}/{target_table}/",
+        destination_path="/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/",
         domain="sma",
         target_table="sma_lineas_servicio",
         filename="reporte.parquet",
@@ -79,7 +79,7 @@ def test_uploader_volume_files_api_put_and_idempotency():
     with patch("pipelines.arcotel.databricks_uploader.requests.put", return_value=mock_put_resp) as mock_put:
         dest = uploader.upload(
             file_buffer=io.BytesIO(b"PAR1-mock"),
-            destination_path="/Volumes/{catalog}/raw_arcotel/landing/{domain}/{target_table}/",
+            destination_path="/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/",
             domain="sma",
             target_table="sma_lineas_servicio",
             filename="1.1.1.parquet",
@@ -88,7 +88,7 @@ def test_uploader_volume_files_api_put_and_idempotency():
         )
 
     expected_path = (
-        "/Volumes/ec_telecom_dev/raw_arcotel/landing/sma/sma_lineas_servicio/"
+        "/Volumes/ec_telecom_dev/psa_arcotel/files/sma/sma_lineas_servicio/"
         "year=2026/month=12/day=16/1.1.1.parquet"
     )
     assert dest == expected_path
@@ -106,7 +106,7 @@ def test_uploader_volume_files_api_put_and_idempotency():
     ):
         dest2 = uploader.upload(
             file_buffer=io.BytesIO(b"PAR1-mock"),
-            destination_path="/Volumes/{catalog}/raw_arcotel/landing/{domain}/{target_table}/",
+            destination_path="/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/",
             domain="sma",
             target_table="sma_lineas_servicio",
             filename="1.1.1.parquet",
@@ -145,7 +145,7 @@ def test_delta_table_registrar_executes_expected_sql():
             [
                 {
                     "table_name": "sma_lineas_servicio",
-                    "parquet_path": "/Volumes/ec_telecom_dev/raw_arcotel/landing/sma/sma_lineas_servicio/year=2026/month=12/day=16/test.parquet",
+                    "parquet_path": "/Volumes/ec_telecom_dev/psa_arcotel/files/sma/sma_lineas_servicio/year=2026/month=12/day=16/test.parquet",
                     "comment": "Test comment",
                 }
             ]
@@ -157,10 +157,10 @@ def test_delta_table_registrar_executes_expected_sql():
         access_token="dapi_real_token_123",
     )
     assert len(results) == 1
-    assert results[0]["table"] == "ec_telecom_dev.raw_arcotel.sma_lineas_servicio"
+    assert results[0]["table"] == "ec_telecom_dev.psa_arcotel.sma_lineas_servicio"
     assert results[0]["rows"] == 208
     assert results[0]["cols"] == 2
     executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
     assert any("CREATE CATALOG IF NOT EXISTS `ec_telecom_dev`" in s for s in executed_sql)
-    assert any("CREATE SCHEMA IF NOT EXISTS `ec_telecom_dev`.`raw_arcotel`" in s for s in executed_sql)
+    assert any("CREATE SCHEMA IF NOT EXISTS `ec_telecom_dev`.`psa_arcotel`" in s for s in executed_sql)
     assert any("read_files(" in s and "format => 'parquet'" in s for s in executed_sql)

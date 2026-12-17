@@ -1,6 +1,6 @@
 """
 Módulo de Carga a Databricks Unity Catalog Volumes y Almacenamiento Local (Idempotente).
-Permite subir archivos Parquet a Unity Catalog Volumes (/Volumes/{catalog}/raw_arcotel/landing/...)
+Permite subir archivos Parquet a Unity Catalog Volumes (/Volumes/{catalog}/psa_arcotel/files/...)
 mediante la Files API REST (/api/2.0/fs/files), o a un directorio local en desarrollo,
 garantizando idempotencia y soporte para particionamiento jerárquico Hive.
 """
@@ -127,11 +127,11 @@ class DatabricksUploader:
                 )
                 cur.execute(
                     f"CREATE SCHEMA IF NOT EXISTS `{catalog}`.`{schema}` "
-                    f"COMMENT 'Capa Raw cruda ({self.env.upper()})'"
+                    f"COMMENT 'Persistent Staging Area (PSA) cruda ({self.env.upper()})'"
                 )
                 cur.execute(
                     f"CREATE VOLUME IF NOT EXISTS `{catalog}`.`{schema}`.`{volume}` "
-                    f"COMMENT 'Volumen landing de archivos Parquet ingeridos'"
+                    f"COMMENT 'Volumen PSA inmutable de archivos Parquet ingeridos'"
                 )
 
         self._ensured_volumes.add(coords)

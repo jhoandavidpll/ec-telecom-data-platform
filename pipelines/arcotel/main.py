@@ -2,7 +2,7 @@
 Orquestador Principal del Pipeline de Ingesta ARCOTEL.
 Lee la configuración metadata-driven (config/sources.yml), descubre los archivos Excel en la web,
 los estandariza a formato Parquet, los carga a Unity Catalog Volumes (o almacenamiento local)
-y opcionalmente registra las tablas Delta crudas en `{catalog}.raw_arcotel`.
+y opcionalmente registra las tablas Delta crudas en `{catalog}.psa_arcotel` (PSA).
 """
 
 import argparse
@@ -29,7 +29,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("pipelines.arcotel.main")
 
-DEFAULT_VOLUME_PATH_TEMPLATE = "/Volumes/{catalog}/raw_arcotel/landing/{domain}/{target_table}/"
+DEFAULT_VOLUME_PATH_TEMPLATE = "/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/"
 
 
 def get_execution_partition_path(execution_time: Optional[datetime] = None) -> str:
@@ -199,7 +199,7 @@ def run_pipeline(
                 "Registrando %d tablas Delta en %s.%s...",
                 len(delta_specs),
                 registrar.catalog,
-                registrar.raw_schema,
+                registrar.psa_schema,
             )
             try:
                 registrar.register_tables(delta_specs)
@@ -262,7 +262,7 @@ def main():
     parser.add_argument(
         "--skip-delta-register",
         action="store_true",
-        help="Subir los Parquet al Volume sin registrar/actualizar las tablas Delta en raw_arcotel",
+        help="Subir los Parquet al Volume sin registrar/actualizar las tablas Delta en psa_arcotel",
     )
 
     args = parser.parse_args()

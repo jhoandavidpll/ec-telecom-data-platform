@@ -1,5 +1,5 @@
 """
-Registro de Tablas Delta en Capa Raw (Unity Catalog) desde Unity Catalog Volumes.
+Registro de Tablas Delta en Capa PSA (Persistent Staging Area — Unity Catalog) desde Volumes.
 Ejecuta SQL sobre Databricks SQL Warehouse usando databricks-sql-connector (mismo driver que dbt-databricks),
 permitiendo registrar las tablas crudas tanto desde CLI local como desde GitHub Actions sin notebook manual.
 """
@@ -23,7 +23,7 @@ class DeltaTableRegistrar:
         token: Optional[str] = None,
         env: str = "dev",
         catalog: Optional[str] = None,
-        raw_schema: str = "raw_arcotel",
+        psa_schema: str = "psa_arcotel",
     ):
         self.host = normalize_databricks_host(host if host is not None else os.getenv("DATABRICKS_HOST", ""))
         self.server_hostname = self.host.replace("https://", "").replace("http://", "")
@@ -31,7 +31,7 @@ class DeltaTableRegistrar:
         self.token = (token if token is not None else os.getenv("DATABRICKS_TOKEN", "")).strip()
         self.env = (env or os.getenv("ENV", "dev")).strip().lower()
         self.catalog = resolve_catalog_name(self.env, catalog=catalog)
-        self.raw_schema = raw_schema
+        self.psa_schema = psa_schema
 
         self.is_ready = bool(
             self.server_hostname
@@ -73,15 +73,15 @@ class DeltaTableRegistrar:
                     f"COMMENT 'Catálogo {self.env.upper()} — EC Telecom Data Platform'"
                 )
                 cur.execute(
-                    f"CREATE SCHEMA IF NOT EXISTS `{self.catalog}`.`{self.raw_schema}` "
-                    f"COMMENT 'Capa Raw cruda de ARCOTEL ({self.env.upper()})'"
+                    f"CREATE SCHEMA IF NOT EXISTS `{self.catalog}`.`{self.psa_schema}` "
+                    f"COMMENT 'Persistent Staging Area (PSA) cruda de ARCOTEL ({self.env.upper()})'"
                 )
 
                 for spec in table_specs:
                     table_name = spec["table_name"]
                     parquet_path = spec["parquet_path"]
                     comment = spec.get("comment", "")
-                    full_table = f"`{self.catalog}`.`{self.raw_schema}`.`{table_name}`"
+                    full_table = f"`{self.catalog}`.`{self.psa_schema}`.`{table_name}`"
                     safe_path = self._escape_sql_literal(parquet_path)
 
                     logger.info("Registrando tabla Delta %s desde %s...", full_table, parquet_path)
@@ -111,14 +111,14 @@ class DeltaTableRegistrar:
                     logger.info(
                         "Tabla Delta %s.%s.%s registrada: %d filas, %d columnas.",
                         self.catalog,
-                        self.raw_schema,
+                        self.psa_schema,
                         table_name,
                         row_count,
                         col_count,
                     )
                     results.append(
                         {
-                            "table": f"{self.catalog}.{self.raw_schema}.{table_name}",
+                            "table": f"{self.catalog}.{self.psa_schema}.{table_name}",
                             "status": "SUCCESS",
                             "rows": row_count,
                             "cols": col_count,
