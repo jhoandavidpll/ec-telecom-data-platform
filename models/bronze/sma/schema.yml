@@ -1,0 +1,118 @@
+version: 2
+
+models:
+  - name: raw_sma_lineas_servicio
+    description: "Vista Bronze limpia y despivoteada de líneas activas del SMA por operadora y servicio (ARCOTEL 1.1.1)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - fecha_corte
+              - operadora
+              - servicio
+    columns:
+      - name: fecha_corte
+        description: "Primer día del mes correspondiente al corte reportado por ARCOTEL."
+        tests:
+          - not_null
+      - name: operadora
+        description: "Razón social legal de la operadora móvil."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CONECEL', 'OTECEL', 'CNT EP']
+      - name: servicio
+        description: "Categoría de servicio del SMA."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['TELEFONIA', 'TELEFONIA_E_INTERNET', 'INTERNET', 'DATOS']
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: raw_sma_metricas_nacionales
+    description: "Vista Bronze de indicadores agregados a nivel nacional (total líneas activas, población y densidad — ARCOTEL 1.1.1)."
+    columns:
+      - name: fecha_corte
+        description: "Primer día del mes del corte reportado."
+        tests:
+          - not_null
+          - unique
+      - name: total_nacional_lineas_activas
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+
+  - name: raw_sma_lineas_modalidad
+    description: "Vista Bronze limpia y despivoteada de líneas activas del SMA por operadora y modalidad (ARCOTEL 1.1.2)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - fecha_corte
+              - operadora
+              - modalidad
+    columns:
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: operadora
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CONECEL', 'OTECEL', 'CNT EP']
+      - name: modalidad
+        description: "Modalidad comercial de la línea móvil (PREPAGO, POSPAGO, TTUP)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['PREPAGO', 'POSPAGO', 'TTUP']
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: raw_sma_lineas_tecnologia
+    description: "Vista Bronze limpia y despivoteada de líneas activas del SMA por operadora y tecnología de red (ARCOTEL 1.1.3)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - fecha_corte
+              - operadora
+              - tecnologia
+    columns:
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: operadora
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CONECEL', 'OTECEL', 'CNT EP']
+      - name: tecnologia
+        description: "Tecnología de acceso móvil (CDMA, GSM, UMTS, HSPA, LTE, 5G)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CDMA', 'GSM', 'UMTS', 'HSPA', 'LTE', '5G']
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
