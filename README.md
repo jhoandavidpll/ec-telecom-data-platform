@@ -2,7 +2,7 @@
 
 # Ecuador Telecom Data Platform (ARCOTEL)
 
-**End-to-End $0-Cost Lakehouse, Data Vault 2.0 & MLOps Platform on Databricks Unity Catalog**
+**End-to-End Lakehouse, Data Vault 2.0 & MLOps Platform on Databricks Unity Catalog**
 
 [![Language: English](https://img.shields.io/badge/Language-English-0A66C2?style=flat-square)](#)
 [![Idioma: Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-1F6FEB?style=flat-square)](README.es.md)
