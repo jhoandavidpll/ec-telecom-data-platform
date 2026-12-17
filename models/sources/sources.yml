@@ -2,8 +2,13 @@ version: 2
 
 sources:
   - name: arcotel_sma
-    description: "Capa Bronze cruda de ARCOTEL para Servicio Móvil Avanzado (SMA) en Databricks Delta Lake"
-    schema: "{{ target.name }}_bronze_arcotel"
+    description: "Capa Raw cruda de ARCOTEL para Servicio Móvil Avanzado (SMA) en Databricks Unity Catalog"
+    # Estrategia de ambientes:
+    # - dev lee ec_telecom_dev.raw_arcotel
+    # - qas lee ec_telecom_prd.raw_arcotel (valida cambios en PR sin duplicar descargas)
+    # - prd lee ec_telecom_prd.raw_arcotel
+    database: "{{ env_var('DATABRICKS_CATALOG_PRD', 'ec_telecom_prd') if target.name == 'qas' else target.catalog }}"
+    schema: raw_arcotel
     tables:
       - name: sma_lineas_servicio
         description: "Líneas activas del SMA por operadora, servicio y densidad (ARCOTEL 1.1.1)"
