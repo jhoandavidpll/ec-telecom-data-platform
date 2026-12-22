@@ -15,10 +15,17 @@ clean-targets:
   - "dbt_packages"
 
 vars:
-  # Esquemas canónicos por capa (resueltos con generate_schema_name para dev_, qas_, prd_)
+  # Configuración de hashing AutomateDV: SHA-256 binario nativo (UNHEX(SHA2(..., 256)), 32 bytes)
+  hash: "SHA"
+  enable_native_hashes: true
+
+  # Esquemas canónicos por capa dentro del catálogo de cada ambiente (ec_telecom_{dev,qas,prd})
+  psa_arcotel_schema: "psa_arcotel"
   bronze_arcotel_schema: "bronze_arcotel"
-  silver_rv_sma_schema: "silver_rv_sma"
-  silver_bv_sma_schema: "silver_bv_sma"
+  silver_glb_rv_schema: "silver_glb_rv"
+  silver_glb_bv_schema: "silver_glb_bv"
+  silver_sma_rv_schema: "silver_sma_rv"
+  silver_sma_bv_schema: "silver_sma_bv"
   gold_sma_schema: "gold_sma"
   dq_schema: "dq"
 
@@ -30,31 +37,41 @@ models:
       +schema: bronze_arcotel
       +tags: ["layer:bronze", "domain:sma"]
 
-    # Modelos Silver Data Vault 2.0 (AutomateDV)
+    # Modelos Silver Data Vault 2.0 (AutomateDV): Global compartido (glb) + por dominio (sma)
     silver:
+      glb:
+        rv:
+          +tags: ["layer:silver_rv", "domain:glb"]
+          hubs:
+            +materialized: incremental
+            +schema: silver_glb_rv
+        bv:
+          +tags: ["layer:silver_bv", "domain:glb"]
+          +materialized: table
+          +schema: silver_glb_bv
       sma:
         rv:
           +tags: ["layer:silver_rv", "domain:sma"]
           stg:
             +materialized: view
-            +schema: silver_rv_sma
+            +schema: silver_sma_rv
           hubs:
             +materialized: incremental
-            +schema: silver_rv_sma
+            +schema: silver_sma_rv
           links:
             +materialized: incremental
-            +schema: silver_rv_sma
+            +schema: silver_sma_rv
           sats:
             +materialized: incremental
-            +schema: silver_rv_sma
+            +schema: silver_sma_rv
         bv:
           +tags: ["layer:silver_bv", "domain:sma"]
           pits:
             +materialized: table
-            +schema: silver_bv_sma
+            +schema: silver_sma_bv
           bsats:
             +materialized: table
-            +schema: silver_bv_sma
+            +schema: silver_sma_bv
 
     # Modelos Gold: Star Schema y Features para MLOps
     gold:

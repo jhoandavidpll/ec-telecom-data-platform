@@ -1,0 +1,121 @@
+version: 2
+
+models:
+  - name: sat_lineas_servicio
+    description: "Satélite histórico de cantidad de líneas activas del SMA por operadora, servicio y período."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_lineas_servicio
+              - load_date
+    columns:
+      - name: hk_lineas_servicio
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('link_lineas_servicio')
+                field: hk_lineas_servicio
+      - name: hd_lineas_servicio
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: sat_lineas_modalidad
+    description: "Satélite histórico de cantidad de líneas activas del SMA por operadora, modalidad y período."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_lineas_modalidad
+              - load_date
+    columns:
+      - name: hk_lineas_modalidad
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('link_lineas_modalidad')
+                field: hk_lineas_modalidad
+      - name: hd_lineas_modalidad
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: sat_lineas_tecnologia
+    description: "Satélite histórico de cantidad de líneas activas del SMA por operadora, tecnología y período."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_lineas_tecnologia
+              - load_date
+    columns:
+      - name: hk_lineas_tecnologia
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('link_lineas_tecnologia')
+                field: hk_lineas_tecnologia
+      - name: hd_lineas_tecnologia
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: sat_metricas_nacionales
+    description: "Satélite histórico de indicadores agregados a nivel nacional (total líneas activas, población y densidad) por período."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_periodo
+              - load_date
+    columns:
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: hd_metricas_nacionales
+        tests:
+          - not_null
+      - name: total_nacional_lineas_activas
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null

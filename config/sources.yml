@@ -26,7 +26,7 @@ sources:
       - "participacion"
       - "densidad"
     target_table: "sma_lineas_servicio"
-    dbfs_path_template: "dbfs:/FileStore/{env}/bronze/arcotel/{domain}/{target_table}/"
+    volume_path_template: "/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/"
 
   - id: "sma_lineas_modalidad"
     domain: "sma"
@@ -47,7 +47,7 @@ sources:
       - "modalidad"
       - "total"
     target_table: "sma_lineas_modalidad"
-    dbfs_path_template: "dbfs:/FileStore/{env}/bronze/arcotel/{domain}/{target_table}/"
+    volume_path_template: "/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/"
 
   - id: "sma_lineas_tecnologia"
     domain: "sma"
@@ -69,4 +69,4 @@ sources:
       - "4g"
       - "5g"
     target_table: "sma_lineas_tecnologia"
-    dbfs_path_template: "dbfs:/FileStore/{env}/bronze/arcotel/{domain}/{target_table}/"
+    volume_path_template: "/Volumes/{catalog}/psa_arcotel/files/{domain}/{target_table}/"

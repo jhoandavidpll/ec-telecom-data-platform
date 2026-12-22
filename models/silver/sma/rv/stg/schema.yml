@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: v_stg_sma_lineas_servicio
+    description: "Vista de staging Raw Vault (AutomateDV) para líneas activas del SMA por operadora y servicio con hashes SHA-256 BINARY."
+    columns:
+      - name: hk_operadora
+        description: "Hash key SHA-256 BINARY de la operadora."
+        tests:
+          - not_null
+      - name: hk_servicio
+        description: "Hash key SHA-256 BINARY del servicio."
+        tests:
+          - not_null
+      - name: hk_periodo
+        description: "Hash key SHA-256 BINARY de la fecha de corte."
+        tests:
+          - not_null
+      - name: hk_lineas_servicio
+        description: "Hash key SHA-256 BINARY del Link (operadora, servicio, fecha_corte)."
+        tests:
+          - not_null
+          - unique
+      - name: hd_lineas_servicio
+        description: "Hashdiff SHA-256 BINARY de cantidad_lineas."
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: v_stg_sma_lineas_modalidad
+    description: "Vista de staging Raw Vault (AutomateDV) para líneas activas del SMA por operadora y modalidad con hashes SHA-256 BINARY."
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+      - name: hk_modalidad
+        tests:
+          - not_null
+      - name: hk_periodo
+        tests:
+          - not_null
+      - name: hk_lineas_modalidad
+        description: "Hash key SHA-256 BINARY del Link (operadora, modalidad, fecha_corte)."
+        tests:
+          - not_null
+          - unique
+      - name: hd_lineas_modalidad
+        description: "Hashdiff SHA-256 BINARY de cantidad_lineas."
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: v_stg_sma_lineas_tecnologia
+    description: "Vista de staging Raw Vault (AutomateDV) para líneas activas del SMA por operadora y tecnología con hashes SHA-256 BINARY."
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+      - name: hk_tecnologia
+        tests:
+          - not_null
+      - name: hk_periodo
+        tests:
+          - not_null
+      - name: hk_lineas_tecnologia
+        description: "Hash key SHA-256 BINARY del Link (operadora, tecnologia, fecha_corte)."
+        tests:
+          - not_null
+          - unique
+      - name: hd_lineas_tecnologia
+        description: "Hashdiff SHA-256 BINARY de cantidad_lineas."
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: v_stg_sma_metricas_nacionales
+    description: "Vista de staging Raw Vault (AutomateDV) para métricas nacionales agregadas por período con hashes SHA-256 BINARY."
+    columns:
+      - name: hk_periodo
+        description: "Hash key SHA-256 BINARY de la fecha de corte."
+        tests:
+          - not_null
+          - unique
+      - name: hd_metricas_nacionales
+        description: "Hashdiff SHA-256 BINARY de total_nacional_lineas_activas, poblacion_nacional y densidad_nacional_lineas_activas."
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null

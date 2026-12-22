@@ -1,15 +1,15 @@
 """
-Módulo de Carga a Databricks DBFS y Almacenamiento Local (Idempotente).
-Permite subir archivos Parquet a Databricks (/FileStore/{ENV}/bronze/...) mediante la API REST,
-o a un directorio local en ambiente de desarrollo, garantizando no duplicar archivos existentes.
+Módulo de Carga a Databricks Unity Catalog Volumes y Almacenamiento Local (Idempotente).
+Permite subir archivos Parquet a Unity Catalog Volumes (/Volumes/{catalog}/psa_arcotel/files/...)
+mediante la Files API REST (/api/2.0/fs/files), o a un directorio local en desarrollo,
+garantizando idempotencia y soporte para particionamiento jerárquico Hive.
 """
 
-import base64
 import io
 import logging
 import os
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, Set, Tuple, Union
 
 import requests
 
@@ -17,98 +17,168 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger(__name__)
 
 
+def normalize_databricks_host(raw_host: str) -> str:
+    """Normaliza DATABRICKS_HOST asegurando esquema https:// y sin barra final."""
+    cleaned = (raw_host or "").strip().rstrip("/")
+    if not cleaned:
+        return ""
+    if not cleaned.startswith(("http://", "https://")):
+        cleaned = f"https://{cleaned}"
+    return cleaned
+
+
+def resolve_catalog_name(env: str, catalog: Optional[str] = None) -> str:
+    """Resuelve el catálogo Unity Catalog para el ambiente dado (ej. ec_telecom_dev)."""
+    if catalog:
+        return catalog.strip()
+    env_clean = (env or "dev").strip().lower()
+    env_override = os.getenv(f"DATABRICKS_CATALOG_{env_clean.upper()}", "").strip()
+    if env_override:
+        return env_override
+    prefix = os.getenv("DATABRICKS_CATALOG_PREFIX", "ec_telecom").strip()
+    return f"{prefix}_{env_clean}"
+
+
+def parse_volume_coordinates(volume_path: str) -> Optional[Tuple[str, str, str]]:
+    """Extrae (catalog, schema, volume) desde una ruta '/Volumes/<catalog>/<schema>/<volume>/...'."""
+    parts = [p for p in volume_path.strip().split("/") if p]
+    if len(parts) >= 4 and parts[0].lower() == "volumes":
+        return parts[1], parts[2], parts[3]
+    return None
+
+
 class DatabricksUploader:
-    """Cliente para la subida de datos a DBFS (Databricks File System) o almacenamiento local."""
+    """Cliente para la subida de datos a Unity Catalog Volumes (Files API) o almacenamiento local."""
 
     def __init__(
         self,
         host: Optional[str] = None,
         token: Optional[str] = None,
+        http_path: Optional[str] = None,
         env: str = "dev",
+        catalog: Optional[str] = None,
         local_fallback_dir: str = "data/bronze",
+        force_local: bool = False,
     ):
-        self.host = (host or os.getenv("DATABRICKS_HOST", "")).rstrip("/")
-        self.token = token or os.getenv("DATABRICKS_TOKEN", "")
-        self.env = env or os.getenv("ENV", "dev")
-        self.local_fallback_dir = local_fallback_dir
+        self.host = normalize_databricks_host(host if host is not None else os.getenv("DATABRICKS_HOST", ""))
+        self.token = (token if token is not None else os.getenv("DATABRICKS_TOKEN", "")).strip()
+        self.http_path = (http_path if http_path is not None else os.getenv("DATABRICKS_HTTP_PATH", "")).strip()
+        self.env = (env or os.getenv("ENV", "dev")).strip().lower()
+        self.catalog = resolve_catalog_name(self.env, catalog=catalog)
+        self.local_fallback_dir = local_fallback_dir or "data/bronze"
+        self.force_local = force_local
+        self._ensured_volumes: Set[Tuple[str, str, str]] = set()
 
-        self.is_cloud_ready = bool(
+        has_valid_creds = bool(
             self.host and self.token and not self.token.startswith("dapi_tu_token")
         )
+        self.is_cloud_ready = has_valid_creds and not self.force_local
 
         if self.is_cloud_ready:
-            logger.info(f"Databricks DBFS configurado hacia: {self.host} (Ambiente: {self.env})")
+            logger.info(
+                "Databricks Unity Catalog configurado hacia: %s (Ambiente: %s | Catálogo: %s)",
+                self.host,
+                self.env,
+                self.catalog,
+            )
+        elif self.force_local:
+            logger.info(
+                "Modo local forzado (--local). Se usará almacenamiento local en: %s",
+                self.local_fallback_dir,
+            )
         else:
             logger.info(
-                f"Databricks no configurado o credenciales de ejemplo. Se usará almacenamiento local en: {self.local_fallback_dir}"
+                "Databricks no configurado o credenciales de ejemplo. Se usará almacenamiento local en: %s",
+                self.local_fallback_dir,
             )
 
-    def file_exists_in_dbfs(self, dbfs_path: str) -> bool:
-        """Verifica si un archivo ya existe en DBFS para garantizar idempotencia."""
+    def _auth_headers(self) -> dict:
+        return {"Authorization": f"Bearer {self.token}"}
+
+    def ensure_volume_exists(self, catalog: str, schema: str, volume: str) -> None:
+        """
+        Asegura que el catálogo, esquema y volumen Unity Catalog existan usando databricks-sql-connector.
+        Cachea las coordenadas ya verificadas en memoria para evitar DDL repetidos por archivo.
+        """
+        coords = (catalog, schema, volume)
+        if not self.is_cloud_ready or coords in self._ensured_volumes:
+            return
+        if not self.http_path:
+            logger.warning(
+                "DATABRICKS_HTTP_PATH no configurado; se omitirá la creación automática del volumen %s.%s.%s.",
+                catalog,
+                schema,
+                volume,
+            )
+            return
+
+        from databricks import sql as databricks_sql
+
+        server_hostname = self.host.replace("https://", "").replace("http://", "")
+        with databricks_sql.connect(
+            server_hostname=server_hostname,
+            http_path=self.http_path,
+            access_token=self.token,
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"CREATE CATALOG IF NOT EXISTS `{catalog}` "
+                    f"COMMENT 'Catálogo {self.env.upper()} — EC Telecom Data Platform'"
+                )
+                cur.execute(
+                    f"CREATE SCHEMA IF NOT EXISTS `{catalog}`.`{schema}` "
+                    f"COMMENT 'Persistent Staging Area (PSA) cruda ({self.env.upper()})'"
+                )
+                cur.execute(
+                    f"CREATE VOLUME IF NOT EXISTS `{catalog}`.`{schema}`.`{volume}` "
+                    f"COMMENT 'Volumen PSA inmutable de archivos Parquet ingeridos'"
+                )
+
+        self._ensured_volumes.add(coords)
+        logger.info("Volumen Unity Catalog verificado/creado: %s.%s.%s", catalog, schema, volume)
+
+    def file_exists_in_volume(self, volume_path: str) -> bool:
+        """Verifica si un archivo ya existe en Unity Catalog Volume vía Files API (HEAD)."""
         if not self.is_cloud_ready:
             return False
 
-        url = f"{self.host}/api/2.0/dbfs/get-status"
-        headers = {"Authorization": f"Bearer {self.token}"}
-        params = {"path": dbfs_path.replace("dbfs:", "")}
+        clean_path = "/" + volume_path.lstrip("/")
+        url = f"{self.host}/api/2.0/fs/files{clean_path}"
 
         try:
-            response = requests.get(url, headers=headers, params=params, timeout=15)
+            response = requests.head(url, headers=self._auth_headers(), timeout=15)
             return response.status_code == 200
         except requests.RequestException:
             return False
 
-    def upload_to_dbfs(
+    def upload_to_volume(
         self,
         file_buffer: Union[io.BytesIO, bytes],
-        destination_dbfs_path: str,
+        destination_volume_path: str,
         overwrite: bool = True,
     ) -> bool:
         """
-        Sube un buffer a DBFS mediante la API REST de Databricks.
-        Soporta archivos pequeños (<1MB) con 'put' y grandes con streaming en bloques.
+        Sube un buffer binario a Unity Catalog Volumes mediante la Files API REST de Databricks.
+        Soporta archivos de hasta 5 GB en una sola petición PUT binaria (sin codificación base64).
         """
         raw_bytes = file_buffer.getvalue() if isinstance(file_buffer, io.BytesIO) else file_buffer
-        clean_path = destination_dbfs_path.replace("dbfs:", "")
-        headers = {"Authorization": f"Bearer {self.token}"}
+        clean_path = "/" + destination_volume_path.lstrip("/")
+        url = f"{self.host}/api/2.0/fs/files{clean_path}"
+        params = {"overwrite": "true" if overwrite else "false"}
 
-        # Subida simple (< 1 MB)
-        if len(raw_bytes) <= 1024 * 1024:
-            url = f"{self.host}/api/2.0/dbfs/put"
-            payload = {
-                "path": clean_path,
-                "contents": base64.b64encode(raw_bytes).decode("utf-8"),
-                "overwrite": overwrite,
-            }
-            response = requests.post(url, headers=headers, json=payload, timeout=30)
-            response.raise_for_status()
-            logger.info(f"Archivo subido exitosamente a DBFS: {destination_dbfs_path}")
-            return True
-
-        # Subida en bloques (>= 1 MB)
-        create_url = f"{self.host}/api/2.0/dbfs/create"
-        res = requests.post(
-            create_url, headers=headers, json={"path": clean_path, "overwrite": overwrite}, timeout=30
+        response = requests.put(
+            url,
+            headers=self._auth_headers(),
+            params=params,
+            data=raw_bytes,
+            timeout=60,
         )
-        res.raise_for_status()
-        handle = res.json().get("handle")
-
-        chunk_size = 1024 * 1024  # 1 MB por bloque
-        add_block_url = f"{self.host}/api/2.0/dbfs/add-block"
-        for i in range(0, len(raw_bytes), chunk_size):
-            chunk = raw_bytes[i : i + chunk_size]
-            b_res = requests.post(
-                add_block_url,
-                headers=headers,
-                json={"handle": handle, "data": base64.b64encode(chunk).decode("utf-8")},
-                timeout=30,
-            )
-            b_res.raise_for_status()
-
-        close_url = f"{self.host}/api/2.0/dbfs/close"
-        c_res = requests.post(close_url, headers=headers, json={"handle": handle}, timeout=30)
-        c_res.raise_for_status()
-        logger.info(f"Archivo grande ({len(raw_bytes) / 1024 / 1024:.2f} MB) subido a DBFS: {destination_dbfs_path}")
+        response.raise_for_status()
+        logger.info(
+            "Archivo subido exitosamente a Unity Catalog Volume (%d bytes): %s",
+            len(raw_bytes),
+            clean_path,
+        )
         return True
 
     def upload_to_local(
@@ -122,7 +192,7 @@ class DatabricksUploader:
         with open(target_path, "wb") as f:
             f.write(raw_bytes)
 
-        logger.info(f"Archivo guardado localmente: {target_path}")
+        logger.info("Archivo guardado localmente: %s", target_path)
         return str(target_path)
 
     def upload(
@@ -136,26 +206,36 @@ class DatabricksUploader:
         overwrite: bool = True,
     ) -> str:
         """
-        Punto de entrada unificado: sube a DBFS si las credenciales están presentes,
-        o a almacenamiento local con soporte para particionamiento estilo Hive (year=YYYY/month=MM).
+        Punto de entrada unificado: sube a Unity Catalog Volumes si las credenciales están presentes,
+        o a almacenamiento local con soporte para particionamiento estilo Hive (year=YYYY/month=MM/day=DD).
         """
         formatted_dest = destination_path.format(
-            env=self.env, domain=domain, target_table=target_table
+            catalog=self.catalog,
+            env=self.env,
+            domain=domain,
+            target_table=target_table,
         ).rstrip("/")
 
         if partition_path:
-            final_dbfs_path = f"{formatted_dest}/{partition_path}/{filename}"
+            final_volume_path = f"{formatted_dest}/{partition_path}/{filename}"
             relative_local = f"arcotel/{domain}/{target_table}/{partition_path}/{filename}"
         else:
-            final_dbfs_path = f"{formatted_dest}/{filename}"
+            final_volume_path = f"{formatted_dest}/{filename}"
             relative_local = f"arcotel/{domain}/{target_table}/{filename}"
 
         if self.is_cloud_ready:
-            if not overwrite and self.file_exists_in_dbfs(final_dbfs_path):
-                logger.info(f"El archivo ya existe en DBFS. Omitiendo por idempotencia: {final_dbfs_path}")
-                return final_dbfs_path
+            coords = parse_volume_coordinates(final_volume_path)
+            if coords:
+                self.ensure_volume_exists(*coords)
 
-            self.upload_to_dbfs(file_buffer, final_dbfs_path, overwrite=overwrite)
-            return final_dbfs_path
-        else:
-            return self.upload_to_local(file_buffer, relative_local)
+            if not overwrite and self.file_exists_in_volume(final_volume_path):
+                logger.info(
+                    "El archivo ya existe en Unity Catalog Volume. Omitiendo por idempotencia: %s",
+                    final_volume_path,
+                )
+                return final_volume_path
+
+            self.upload_to_volume(file_buffer, final_volume_path, overwrite=overwrite)
+            return final_volume_path
+
+        return self.upload_to_local(file_buffer, relative_local)

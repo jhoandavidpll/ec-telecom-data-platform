@@ -7,9 +7,10 @@
 *.token
 databricks.cfg
 
-# Bloc de notas / procesos locales
+# Bloc de notas / procesos y documentación local
 procesos/
 scratch/
+docs/
 
 # ==============================================================================
 # Python & Entornos Virtuales
@@ -91,3 +92,10 @@ wandb/
 *~
 .DS_Store
 Thumbs.db
+
+# ==============================================================================
+# Herramientas Locales de Agentes IA y Knowledge Graph
+# ==============================================================================
+.agents/
+graphify-out/
+.graphify_*

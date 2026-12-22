@@ -44,16 +44,17 @@ jobs:
             echo "has_token=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Run Ingestion Pipeline (Scraper + Parquet to DBFS)
+      - name: Run Ingestion Pipeline (Scraper + Parquet to Unity Catalog Volume & Raw Delta)
         env:
           DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_CATALOG_PREFIX: ec_telecom
           ENV: ${{ github.event.inputs.env || 'prd' }}
         run: |
           TARGET_ENV="${{ github.event.inputs.env || 'prd' }}"
           if [ "${{ steps.check-secrets.outputs.has_token }}" = "true" ]; then
-            echo "Ejecutando ingesta con subida a DBFS en ambiente: $TARGET_ENV"
+            echo "Ejecutando ingesta a Unity Catalog Volumes y registro Delta en ambiente: $TARGET_ENV"
             python -m pipelines.arcotel.main --env "$TARGET_ENV"
           else
             echo "Ejecutando ingesta en modo local (Zero-Cloud) en ambiente: $TARGET_ENV"
