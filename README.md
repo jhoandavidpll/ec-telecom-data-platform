@@ -70,7 +70,7 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
 
 ## Key Engineering Highlights
 
-- **Metadata-Driven Dynamic Scraping ([config/sources.yml](config/sources.yml)):** Discovers `.xlsx` links directly from the WordPress DOM (avoiding brittle date-based URL assumptions) and unwraps Microsoft Office Online Viewer links (`view.officeapps.live.com`).
+- **Metadata-Driven Dynamic Scraping ([config/sources.yml](config/sources.yml)):** Discovers `.xlsx` links directly from the WordPress DOM, unwraps Microsoft Office Online Viewer links (`view.officeapps.live.com`), and selects the true latest monthly cut via parsed `(year, month)` (`ArcotelScraper.select_latest_link()`) independent of DOM ordering.
 - **In-Memory Multilevel Excel Parser ([pipelines/arcotel/parser.py](pipelines/arcotel/parser.py)):** Detects dynamic header rows, flattens merged 2-row headers, sanitizes mixed Arrow/Excel types, normalizes columns to `snake_case`, and attaches audit metadata (`load_date`, `record_source`, `source_file`).
 - **Unity Catalog Volumes + Files API ([pipelines/arcotel/databricks_uploader.py](pipelines/arcotel/databricks_uploader.py)):** Migrated off legacy DBFS (`/FileStore`) to Unity Catalog Volumes via binary `PUT /api/2.0/fs/files/Volumes/...` with `HEAD` idempotency and `--local` zero-cloud fallback.
 - **Automated Delta Registration ([pipelines/arcotel/delta_registrar.py](pipelines/arcotel/delta_registrar.py)):** Uses `databricks-sql-connector` and `read_files(..., format => 'parquet')` to register managed Delta tables directly from CLI and GitHub Actions without manual notebook triggers.
@@ -82,8 +82,11 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
   - Native 32-byte **SHA-256 `BINARY`** hashes (`UNHEX(SHA2(..., 256))`), multi-source global Hubs (`silver_glb_rv`) separated from domain Raw Vault (`silver_sma_rv`), and `source_file`/`periodo_raw` kept outside `hashdiff` to prevent false historical re-inserts on monthly reloads.
   - Full **Point-In-Time (PIT) brand & corporate ownership audit** (`seed_operadora_marca_historia` $\rightarrow$ `sat_operadora_marca` $\rightarrow$ `pit_operadora_mensual`) tracking real Ecuador telecom rebrandings (*as-was* & *as-is*): `CONECEL` (`Porta` $\rightarrow$ `Claro` in Feb 2011) and `OTECEL` (`Movistar / Tuenti` [Telefónica] $\rightarrow$ Millicom acquisition transition in Oct 2025 $\rightarrow$ national rebranding to `Tigo` in Oct 2026).
   - **2-Tier DQ Gate (`models/dq/`):** Cross-reconciles totals across ARCOTEL's 3 independent workbooks (`1.1.1`, `1.1.2`, `1.1.3`), catching 5 real historical ARCOTEL source discrepancies as auditable `WARN` (`<= 2%`) while blocking critical breaks (`> 2%`) as `ERROR`, plus 100% market-share sum and monthly continuity checks.
+- **Gold Star Schema & Leak-Free ML Feature Store (`models/gold/sma/`):**
+  - `6` dimensions (`dim_fecha`, *as-is* `dim_operadora`, SCD2 *as-was* `dim_operadora_historia`, `dim_servicio`, `dim_modalidad`, `dim_tecnologia` with 2G/3G/4G/5G classification) + `4` fact tables (`fct_lineas_activas_*`, `fct_resumen_mensual_sma`) built strictly from Silver for direct Power BI consumption.
+  - `ml_features_sma`: time-series feature table with lags (`1m/3m/6m/12m`), strictly past rolling averages (`ROWS BETWEEN N PRECEDING AND 1 PRECEDING` for zero data leakage), trigonometric seasonality (`sin_mes`/`cos_mes`), commercial/tech mix, and macro indicators.
 - **Automated CI/CD & Environment Isolation (`.github/workflows/`):**
-  - [ci_pr.yml](.github/workflows/ci_pr.yml): Enforces branch naming, Conventional Commits (`pre-commit`), `flake8`, zero-cloud `pytest` (`13` unit tests), `dbt parse`, and live `dbt build --target qas` (`environment: qas`).
+  - [ci_pr.yml](.github/workflows/ci_pr.yml): Enforces branch naming, Conventional Commits (`pre-commit`), `flake8`, zero-cloud `pytest` (`14` unit tests), `dbt parse`, and live `dbt build --target qas` (`environment: qas`).
   - [cd_prd.yml](.github/workflows/cd_prd.yml): Automatically deploys `dbt build --target prd` (`environment: prd`) on every merge to `main` with non-canceling concurrency.
   - [monthly_pipeline.yml](.github/workflows/monthly_pipeline.yml): Scheduled monthly ARCOTEL ingestion + full `dbt build --target prd` (`workflow_dispatch` supported).
 
