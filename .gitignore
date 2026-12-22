@@ -62,6 +62,7 @@ data/
 *.xlsx
 *.xls
 *.csv
+!seeds/**/*.csv
 *.json
 !config/*.yml
 !config/*.yaml

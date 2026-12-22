@@ -29,6 +29,19 @@ vars:
   gold_sma_schema: "gold_sma"
   dq_schema: "dq"
 
+seeds:
+  ec_telecom:
+    +schema: bronze_arcotel
+    +tags: ["layer:seed", "domain:glb"]
+    seed_operadora_marca_historia:
+      +column_types:
+        operadora: string
+        effective_from: date
+        marca_comercial: string
+        grupo_controlador: string
+        estado_marca: string
+        hito_auditoria: string
+
 models:
   ec_telecom:
     # Modelos Bronze: Vistas sobre tablas crudas Delta
@@ -42,13 +55,22 @@ models:
       glb:
         rv:
           +tags: ["layer:silver_rv", "domain:glb"]
+          stg:
+            +materialized: view
+            +schema: silver_glb_rv
           hubs:
+            +materialized: incremental
+            +schema: silver_glb_rv
+          sats:
             +materialized: incremental
             +schema: silver_glb_rv
         bv:
           +tags: ["layer:silver_bv", "domain:glb"]
           +materialized: table
           +schema: silver_glb_bv
+          pits:
+            +materialized: table
+            +schema: silver_glb_bv
       sma:
         rv:
           +tags: ["layer:silver_rv", "domain:sma"]

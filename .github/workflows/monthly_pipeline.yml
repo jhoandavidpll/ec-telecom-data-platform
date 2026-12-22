@@ -15,10 +15,15 @@ on:
           - prd
           - dev
 
+concurrency:
+  group: monthly-arcotel-${{ github.event.inputs.env || 'prd' }}
+  cancel-in-progress: false
+
 jobs:
   monthly-ingestion-and-build:
     name: "ARCOTEL Ingestion & Medallion Pipeline"
     runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.env || 'prd' }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4

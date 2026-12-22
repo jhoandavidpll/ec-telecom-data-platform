@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: dq_sma_reconciliacion_totales
+    description: "Auditoría DQ de reconciliación cruzada entre totales de líneas de Servicio (1.1.1), Modalidad (1.1.2) y Tecnología (1.1.3) por operadora y mes."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - fecha_corte
+              - operadora
+    columns:
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: operadora
+        tests:
+          - not_null
+      - name: estado_reconciliacion
+        description: "Gate en dos niveles: ERROR si hay ALERTA_CRITICA (>2%); WARN auditable si hay DISCREPANCIA_FUENTE_MENOR (>2 líneas y <=2% propia de los Excels de ARCOTEL)."
+        tests:
+          - not_null
+          - accepted_values:
+              name: dq_reconciliacion_sin_alerta_critica
+              arguments:
+                values: ['OK', 'DISCREPANCIA_FUENTE_MENOR']
+          - accepted_values:
+              name: dq_reconciliacion_alerta_discrepancia_fuente
+              config:
+                severity: warn
+              arguments:
+                values: ['OK']
+
+  - name: dq_sma_participacion_mercado
+    description: "Auditoría DQ que valida que la suma mensual de market share sea ~100% y que las 3 operadoras cuadren con el total nacional reportado."
+    columns:
+      - name: fecha_corte
+        tests:
+          - not_null
+          - unique
+      - name: estado_calidad
+        description: "Debe ser 'OK' (3 operadoras, suma market share en 1.0 +- 0.001, diff total nacional <= 2)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['OK']
+
+  - name: dq_sma_continuidad_temporal
+    description: "Auditoría DQ de continuidad mensual de hub_periodo (sin meses faltantes desde 2008-12-01)."
+    columns:
+      - name: fecha_corte
+        tests:
+          - not_null
+          - unique
+      - name: estado_continuidad
+        description: "Debe ser 'OK' (distancia exacta de 1 mes entre cortes consecutivos)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['OK']

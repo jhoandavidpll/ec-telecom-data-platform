@@ -1,0 +1,54 @@
+name: "CD - Deploy dbt Models to Production (PRD)"
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: cd-prd-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-prd:
+    name: "Deploy Medallion & Data Vault to PRD"
+    runs-on: ubuntu-latest
+    environment: prd
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Evaluate Databricks Credentials
+        id: check-secrets
+        run: |
+          if [ -z "${{ secrets.DATABRICKS_TOKEN }}" ]; then
+            echo "has_token=false" >> $GITHUB_OUTPUT
+            echo "::warning::DATABRICKS_TOKEN no configurado en GitHub Secrets/Environment 'prd'. Se omite el despliegue."
+          else
+            echo "has_token=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Install Dependencies
+        if: steps.check-secrets.outputs.has_token == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run dbt Build in PRD (Seeds + Bronze + Silver RV/BV + DQ + Gold)
+        if: steps.check-secrets.outputs.has_token == 'true'
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          ENV: prd
+        run: |
+          echo "Desplegando modelos dbt y tests en ec_telecom_prd..."
+          dbt deps --profiles-dir docker
+          dbt build --profiles-dir docker --target prd
