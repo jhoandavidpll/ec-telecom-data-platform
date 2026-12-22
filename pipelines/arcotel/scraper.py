@@ -7,7 +7,8 @@ resolviendo redirecciones, envoltorios de Office Apps y variabilidad de rutas en
 import io
 import logging
 import re
-from typing import Dict, List, Optional
+import unicodedata
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 import requests
@@ -24,6 +25,36 @@ class ArcotelScraper:
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     )
+
+    SPANISH_MONTHS: Dict[str, int] = {
+        "enero": 1,
+        "ene": 1,
+        "febrero": 2,
+        "feb": 2,
+        "marzo": 3,
+        "mar": 3,
+        "abril": 4,
+        "abr": 4,
+        "mayo": 5,
+        "may": 5,
+        "junio": 6,
+        "jun": 6,
+        "julio": 7,
+        "jul": 7,
+        "agosto": 8,
+        "ago": 8,
+        "septiembre": 9,
+        "setiembre": 9,
+        "sept": 9,
+        "sep": 9,
+        "set": 9,
+        "octubre": 10,
+        "oct": 10,
+        "noviembre": 11,
+        "nov": 11,
+        "diciembre": 12,
+        "dic": 12,
+    }
 
     def __init__(self, timeout: int = 30, user_agent: Optional[str] = None):
         self.timeout = timeout
@@ -114,6 +145,57 @@ class ArcotelScraper:
             f"Se encontraron {len(matched_links)} enlaces de descarga válidos (filtro: '{link_pattern}')"
         )
         return matched_links
+
+    @classmethod
+    def extract_period_key(cls, link: Dict[str, str]) -> Tuple[int, int, int, int]:
+        """
+        Extrae la tupla ordenable (periodo_anio, periodo_mes, upload_anio, upload_mes)
+        desde el nombre de archivo / texto del enlace y la ruta /uploads/YYYY/MM/.
+        Permite seleccionar el corte más reciente sin depender del orden del DOM de ARCOTEL
+        (que lista años descendentes pero meses ascendentes de enero a diciembre).
+        """
+        month_alternation = "|".join(sorted(cls.SPANISH_MONTHS.keys(), key=len, reverse=True))
+        month_year_re = re.compile(
+            rf"(?<![a-z])({month_alternation})[\s_\-\.]*(20\d{{2}})(?!\d)",
+            re.IGNORECASE,
+        )
+        year_month_re = re.compile(
+            rf"(?<!\d)(20\d{{2}})[\s_\-\.]*({month_alternation})(?![a-z])",
+            re.IGNORECASE,
+        )
+
+        def _strip_accents(value: str) -> str:
+            nfkd = unicodedata.normalize("NFKD", value or "")
+            return "".join(c for c in nfkd if not unicodedata.combining(c)).lower()
+
+        period_year, period_month = 0, 0
+        for candidate in (link.get("filename", ""), link.get("text", "")):
+            normalized = _strip_accents(candidate)
+            m = month_year_re.search(normalized)
+            if m:
+                period_month = cls.SPANISH_MONTHS[m.group(1)]
+                period_year = int(m.group(2))
+                break
+            m = year_month_re.search(normalized)
+            if m:
+                period_year = int(m.group(1))
+                period_month = cls.SPANISH_MONTHS[m.group(2)]
+                break
+
+        upload_year, upload_month = 0, 0
+        upload_match = re.search(r"/uploads/(20\d{2})/(\d{2})/", link.get("url", ""))
+        if upload_match:
+            upload_year = int(upload_match.group(1))
+            upload_month = int(upload_match.group(2))
+
+        return (period_year, period_month, upload_year, upload_month)
+
+    @classmethod
+    def select_latest_link(cls, links: List[Dict[str, str]]) -> Dict[str, str]:
+        """Retorna el enlace correspondiente al período de corte más reciente."""
+        if not links:
+            raise ValueError("No hay enlaces disponibles para seleccionar.")
+        return max(links, key=cls.extract_period_key)
 
     def download_file(self, file_url: str) -> io.BytesIO:
         """Descarga un archivo directamente a un buffer en memoria (io.BytesIO)."""
