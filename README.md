@@ -64,7 +64,7 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
 | `silver_sma_rv` | dbt + AutomateDV | Views (`v_stg_*`) & Incremental Delta | SMA domain Raw Vault (`hub_servicio`, `hub_modalidad`, `hub_tecnologia`, `link_lineas_*`, `sat_*`) |
 | `silver_sma_bv` | dbt + AutomateDV | Delta Tables | SMA Business Vault (`bsat_sma_operadora_mensual`, `bsat_sma_tecnologia_adopcion`, `bsat_sma_modalidad_mix`) |
 | `dq` | dbt | Views & 2-Tier Audit Tests | Cross-file reconciliation, market-share 100% validation & monthly continuity checks |
-| `gold_sma` | dbt | Delta Tables | Star Schema (`dim_*`, `fct_*`) for Power BI & `ml_*` feature tables *(Phase 4)* |
+| `gold_sma` | dbt | Delta Tables | Star Schema (`6` `dim_*`, `4` `fct_*`) for Power BI & leak-free `ml_features_sma` feature table |
 
 ---
 
@@ -97,8 +97,8 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
 | **Phase 1** | Metadata-driven ARCOTEL scraper, multilevel Excel parser, Parquet & unit tests | ✅ Completed |
 | **Phase 2** | Unity Catalog PSA, `parse_arcotel_date`, `clean_arcotel_bigint`, Bronze views & **Silver Raw Vault (`silver_glb_rv` + `silver_sma_rv`)** | ✅ Completed |
 | **Phase 3** | **Silver Business Vault (`pit_operadora_mensual` brand audit, `bsat_sma_*`), DQ 2-tier gates (`257/257` dbt checks) & auto `cd_prd.yml`** | ✅ Completed |
-| **Phase 4** | Gold Star Schema (`dim_*`, `fct_*`, `ml_features_sma`) & Power BI integration | ⏳ Next |
-| **Phase 5** | Time-series forecasting (Prophet / XGBoost), MLflow tracking & FastAPI container | ⏳ Planned |
+| **Phase 4** | **Gold Star Schema (`6` `dim_*`, `4` `fct_*`, leak-free `ml_features_sma`) & Power BI ready** | ✅ Completed |
+| **Phase 5** | Time-series forecasting (Prophet / XGBoost), MLflow tracking & FastAPI container | ⏳ Next |
 
 ---
 
@@ -157,6 +157,7 @@ dbt build --select tag:layer:bronze --profiles-dir docker --target dev
 dbt build --select tag:layer:silver_rv --profiles-dir docker --target dev
 dbt build --select tag:layer:silver_bv --profiles-dir docker --target dev
 dbt build --select tag:layer:dq --profiles-dir docker --target dev
+dbt build --select tag:layer:gold --profiles-dir docker --target dev
 
 # Preview Bronze output directly from CLI
 dbt show --select raw_sma_lineas_servicio --limit 10 --profiles-dir docker --target dev
@@ -209,7 +210,7 @@ ec-telecom-data-platform/
 │   ├── bronze/sma/                        # 4 Bronze views (raw_sma_*) + 28 schema tests
 │   ├── silver/glb/{rv,bv}/                # Global Hubs, brand history Sat, as_of_date & PIT
 │   ├── silver/sma/{rv,bv}/                # SMA Raw Vault (stg, hubs, links, sats) & Business Satellites
-│   ├── gold/sma/                          # Star Schema marts & ML feature tables (Phase 4)
+│   ├── gold/sma/                          # 6 dim_*, 4 fct_*, ml_features_sma + Star Schema tests
 │   └── dq/                                # 2-tier cross-file reconciliation, share & continuity audits
 ├── pipelines/arcotel/
 │   ├── scraper.py                         # Dynamic DOM scraper & Office Viewer unwrapper
