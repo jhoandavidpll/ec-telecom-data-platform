@@ -15,6 +15,10 @@ clean-targets:
   - "dbt_packages"
 
 vars:
+  # Configuración de hashing AutomateDV: SHA-256 binario nativo (UNHEX(SHA2(..., 256)), 32 bytes)
+  hash: "SHA"
+  enable_native_hashes: true
+
   # Esquemas canónicos por capa dentro del catálogo de cada ambiente (ec_telecom_{dev,qas,prd})
   psa_arcotel_schema: "psa_arcotel"
   bronze_arcotel_schema: "bronze_arcotel"
