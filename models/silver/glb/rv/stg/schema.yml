@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: v_stg_operadora_marca_historia
+    description: "Vista de staging Raw Vault global (AutomateDV) para el historial auditable de marcas comerciales y grupos controladores por operadora."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_operadora
+              - load_date
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+      - name: hd_operadora_marca
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null

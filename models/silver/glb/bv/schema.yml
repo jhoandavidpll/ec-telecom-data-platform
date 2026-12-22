@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: as_of_date_mensual
+    description: "Tabla calendario de fechas de corte mensuales (as_of_date TIMESTAMP) compartida por los PITs del Business Vault."
+    columns:
+      - name: as_of_date
+        tests:
+          - not_null
+          - unique
+      - name: fecha_corte
+        tests:
+          - not_null
+          - unique
+
+  - name: pit_operadora_mensual
+    description: "Tabla Point-In-Time (PIT) de hub_operadora por mes que apunta a la versión vigente de sat_operadora_marca en cada fecha de corte."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_operadora
+              - as_of_date
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: as_of_date
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('as_of_date_mensual')
+                field: as_of_date
+      - name: sat_operadora_marca_pk
+        tests:
+          - not_null
+      - name: sat_operadora_marca_ldts
+        tests:
+          - not_null

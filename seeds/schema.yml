@@ -1,0 +1,42 @@
+version: 2
+
+seeds:
+  - name: seed_operadora_marca_historia
+    description: "Catálogo histórico versionado de marcas comerciales y grupos controladores por operadora (auditoría temporal de rebrandings en Ecuador: Porta->Claro, Movistar/Tuenti->Tigo)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - operadora
+              - effective_from
+    columns:
+      - name: operadora
+        description: "Razón social legal (Business Key alineada con hub_operadora)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CONECEL', 'OTECEL', 'CNT EP']
+      - name: effective_from
+        description: "Fecha de inicio de vigencia del hito corporativo o de marca."
+        tests:
+          - not_null
+      - name: marca_comercial
+        description: "Nombre de marca comercial visible al cliente en el período."
+        tests:
+          - not_null
+      - name: grupo_controlador
+        description: "Grupo empresarial controlador de la operadora en el período."
+        tests:
+          - not_null
+      - name: estado_marca
+        description: "Estado de la marca comercial (VIGENTE o TRANSICION_MARCA)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['VIGENTE', 'TRANSICION_MARCA']
+      - name: hito_auditoria
+        description: "Descripción del evento regulatorio/corporativo que motiva la versión."
+        tests:
+          - not_null

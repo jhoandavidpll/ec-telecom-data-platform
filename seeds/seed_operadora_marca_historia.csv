@@ -1,0 +1,7 @@
+operadora,effective_from,marca_comercial,grupo_controlador,estado_marca,hito_auditoria
+CONECEL,2008-12-01,Porta,América Móvil,VIGENTE,Operación comercial bajo marca Porta
+CONECEL,2011-02-01,Claro,América Móvil,VIGENTE,Rebranding nacional de Porta a Claro en feb 2011
+OTECEL,2008-12-01,Movistar / Tuenti,Telefónica,VIGENTE,Operación bajo Telefónica Ecuador
+OTECEL,2025-10-01,Movistar / Tuenti,Millicom (Tigo),TRANSICION_MARCA,Adquisición de OTECEL por Millicom (Tigo) en oct 2025
+OTECEL,2026-10-01,Tigo,Millicom (Tigo),VIGENTE,Rebranding nacional completado a Tigo en oct 2026
+CNT EP,2008-12-01,CNT,Estado Ecuatoriano,VIGENTE,Operación estatal Corporación Nacional de Telecomunicaciones
