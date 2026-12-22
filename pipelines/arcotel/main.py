@@ -125,13 +125,14 @@ def run_pipeline(
 
             # Optimización arquitectónica: el archivo más reciente ya contiene todo el acumulado histórico
             if latest_only and len(links) > 1:
+                latest_link = scraper.select_latest_link(links)
                 logger.info(
                     "Modo 'latest-only' activo: procesando únicamente el corte más reciente (%s) "
                     "que contiene el acumulado total. (Usa --all-history si deseas descargar todos los %d archivos).",
-                    links[0]["filename"],
+                    latest_link["filename"],
                     len(links),
                 )
-                links = [links[0]]
+                links = [latest_link]
 
             latest_landed_path: Optional[str] = None
 

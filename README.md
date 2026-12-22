@@ -33,9 +33,10 @@ flowchart LR
     A["ARCOTEL Web Portal<br/>(Monthly Excel Reports)"] --> B["Python Ingestion<br/>Scraper + Multilevel Parser"]
     B -->|"Files API (PUT)<br/>Hive Partitioned Parquet"| C["Unity Catalog Volume<br/>psa_arcotel.files"]
     C -->|"databricks-sql-connector<br/>read_files()"| D["PSA Delta Tables (1:1)<br/>psa_arcotel.*"]
-    D -->|"dbt Views + 28 Tests<br/>Date Parsing & Unpivot"| E["Bronze Layer<br/>bronze_arcotel.raw_*"]
-    E -->|"AutomateDV<br/>SHA-256 Binary Hashes"| F["Silver Raw Vault<br/>silver_rv.*"]
-    F -->|"Business Rules & PITs"| G["Silver Business Vault<br/>silver_bv.*"]
+    D -->|"dbt Views + 28 Tests<br/>Date & BIGINT Cleaning"| E["Bronze Layer<br/>bronze_arcotel.raw_*"]
+    E -->|"AutomateDV 0.11.5<br/>SHA-256 Binary Hashes"| F["Silver Raw Vault<br/>silver_glb_rv + silver_sma_rv"]
+    F -->|"PIT Brand Audit & KPIs<br/>Market Share, MoM/YoY"| G["Silver Business Vault<br/>silver_glb_bv + silver_sma_bv"]
+    G -->|"2-Tier DQ Audit Gates"| DQ["Data Quality<br/>dq.*"]
     G -->|"Star Schema & Features"| H["Gold Marts<br/>gold_sma.*"]
     H --> I["Power BI & MLflow / FastAPI"]
 ```
@@ -57,11 +58,13 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
 | Schema | Owner | Materialization | Purpose |
 | :--- | :--- | :--- | :--- |
 | `psa_arcotel` | Python Pipeline | UC Volume + Delta Tables | Immutable Hive-partitioned Parquet archive (`year=YYYY/month=MM/day=DD/`) & raw 1:1 Delta tables |
-| `bronze_arcotel` | dbt | Views (`raw_sma_*`) | Technical cleansing, ANSI-safe date parsing, footer removal, unpivoting, national metrics separation |
-| `silver_rv` | dbt + AutomateDV | Views (`v_stg_*`) & Incremental Delta | Enterprise Raw Vault (`hub_*`, `link_*`, `sat_*`) shared across domains |
-| `silver_bv` | dbt + AutomateDV | Delta Tables | Business Vault (`as_of_date_*`, `pit_*`, `bsat_*`) with reusable business rules |
-| `gold_sma` | dbt | Delta Tables | Star Schema (`dim_*`, `fct_*`) for Power BI & `ml_*` feature tables |
-| `dq` | dbt | Views & Singular Tests | Cross-model business integrity & continuity audits |
+| `bronze_arcotel` | dbt | Views (`raw_sma_*`) & Seeds | Technical cleansing (`parse_arcotel_date`, `clean_arcotel_bigint`), footer removal, unpivoting, national metrics separation & versioned reference seeds |
+| `silver_glb_rv` | dbt + AutomateDV | Views & Incremental Delta | Global Raw Vault shared across domains (`hub_operadora`, `hub_periodo`, `sat_operadora_marca`) |
+| `silver_glb_bv` | dbt + AutomateDV | Delta Tables | Global Business Vault (`as_of_date_mensual`, `pit_operadora_mensual` for temporal brand audit) |
+| `silver_sma_rv` | dbt + AutomateDV | Views (`v_stg_*`) & Incremental Delta | SMA domain Raw Vault (`hub_servicio`, `hub_modalidad`, `hub_tecnologia`, `link_lineas_*`, `sat_*`) |
+| `silver_sma_bv` | dbt + AutomateDV | Delta Tables | SMA Business Vault (`bsat_sma_operadora_mensual`, `bsat_sma_tecnologia_adopcion`, `bsat_sma_modalidad_mix`) |
+| `dq` | dbt | Views & 2-Tier Audit Tests | Cross-file reconciliation, market-share 100% validation & monthly continuity checks |
+| `gold_sma` | dbt | Delta Tables | Star Schema (`dim_*`, `fct_*`) for Power BI & `ml_*` feature tables *(Phase 4)* |
 
 ---
 
@@ -71,10 +74,18 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
 - **In-Memory Multilevel Excel Parser ([pipelines/arcotel/parser.py](pipelines/arcotel/parser.py)):** Detects dynamic header rows, flattens merged 2-row headers, sanitizes mixed Arrow/Excel types, normalizes columns to `snake_case`, and attaches audit metadata (`load_date`, `record_source`, `source_file`).
 - **Unity Catalog Volumes + Files API ([pipelines/arcotel/databricks_uploader.py](pipelines/arcotel/databricks_uploader.py)):** Migrated off legacy DBFS (`/FileStore`) to Unity Catalog Volumes via binary `PUT /api/2.0/fs/files/Volumes/...` with `HEAD` idempotency and `--local` zero-cloud fallback.
 - **Automated Delta Registration ([pipelines/arcotel/delta_registrar.py](pipelines/arcotel/delta_registrar.py)):** Uses `databricks-sql-connector` and `read_files(..., format => 'parquet')` to register managed Delta tables directly from CLI and GitHub Actions without manual notebook triggers.
-- **Real-World Data Quality Handling:**
+- **Real-World Data Quality & Auditability:**
   - [macros/parse_arcotel_date.sql](macros/parse_arcotel_date.sql) parses ARCOTEL annual closings (`'2008'` $\rightarrow$ `2008-12-01`), compact Spanish months (`'Ene2026'`), 4-letter variants (`'Sept 2023'`), and ISO formats using ANSI-safe `TRY_TO_DATE`.
-  - Bronze views filter residual CNT footnote rows, separate national metrics (`raw_sma_metricas_nacionales`) to avoid fan-out duplication, and explicitly correct ARCOTEL's official Excel typo (`'Ene 2107'` $\rightarrow$ `2017-01-01`) while preserving `periodo_raw` for full auditability.
-- **Zero-Cloud CI/CD Gates ([.github/workflows/ci_pr.yml](.github/workflows/ci_pr.yml)):** Enforces branch naming conventions, Conventional Commits (`pre-commit`), `flake8`, zero-cloud `pytest` suite (`13` unit tests), `dbt parse`, and isolated `dbt build --target qas`.
+  - [macros/clean_arcotel_bigint.sql](macros/clean_arcotel_bigint.sql) rounds Excel formula decimals and IEEE 754 floating-point noise (`HALF_UP`) to `BIGINT` across line counts and national population while preserving `DOUBLE` density ratios.
+  - Bronze views filter residual CNT footnote rows, separate national metrics (`raw_sma_metricas_nacionales`) to prevent fan-out duplication, and explicitly correct ARCOTEL's official Excel typo (`'Ene 2107'` $\rightarrow$ `2017-01-01`) while preserving `periodo_raw`.
+- **Enterprise Data Vault 2.0 & Temporal Brand Audit (`AutomateDV 0.11.5`):**
+  - Native 32-byte **SHA-256 `BINARY`** hashes (`UNHEX(SHA2(..., 256))`), multi-source global Hubs (`silver_glb_rv`) separated from domain Raw Vault (`silver_sma_rv`), and `source_file`/`periodo_raw` kept outside `hashdiff` to prevent false historical re-inserts on monthly reloads.
+  - Full **Point-In-Time (PIT) brand & corporate ownership audit** (`seed_operadora_marca_historia` $\rightarrow$ `sat_operadora_marca` $\rightarrow$ `pit_operadora_mensual`) tracking real Ecuador telecom rebrandings (*as-was* & *as-is*): `CONECEL` (`Porta` $\rightarrow$ `Claro` in Feb 2011) and `OTECEL` (`Movistar / Tuenti` [Telefónica] $\rightarrow$ Millicom acquisition transition in Oct 2025 $\rightarrow$ national rebranding to `Tigo` in Oct 2026).
+  - **2-Tier DQ Gate (`models/dq/`):** Cross-reconciles totals across ARCOTEL's 3 independent workbooks (`1.1.1`, `1.1.2`, `1.1.3`), catching 5 real historical ARCOTEL source discrepancies as auditable `WARN` (`<= 2%`) while blocking critical breaks (`> 2%`) as `ERROR`, plus 100% market-share sum and monthly continuity checks.
+- **Automated CI/CD & Environment Isolation (`.github/workflows/`):**
+  - [ci_pr.yml](.github/workflows/ci_pr.yml): Enforces branch naming, Conventional Commits (`pre-commit`), `flake8`, zero-cloud `pytest` (`13` unit tests), `dbt parse`, and live `dbt build --target qas` (`environment: qas`).
+  - [cd_prd.yml](.github/workflows/cd_prd.yml): Automatically deploys `dbt build --target prd` (`environment: prd`) on every merge to `main` with non-canceling concurrency.
+  - [monthly_pipeline.yml](.github/workflows/monthly_pipeline.yml): Scheduled monthly ARCOTEL ingestion + full `dbt build --target prd` (`workflow_dispatch` supported).
 
 ---
 
@@ -84,9 +95,9 @@ Inside each `ec_telecom_<env>` catalog, schemas remain identical with clear writ
 | :--- | :--- | :--- |
 | **Phase 0** | Repo foundations, Trunk-Based Git, `pre-commit`, Docker, `dbt` profiles | ✅ Completed |
 | **Phase 1** | Metadata-driven ARCOTEL scraper, multilevel Excel parser, Parquet & unit tests | ✅ Completed |
-| **Phase 2** | Databricks Free Edition Unity Catalog PSA, `parse_arcotel_date`, Bronze views (`32/32` dbt checks) & **Silver Raw Vault (AutomateDV)** | 🔄 In Progress *(Bronze done; Raw Vault next)* |
-| **Phase 3** | Silver Business Vault (`as_of_date`, `pit_*`, `bsat_*`, `dq`) | ⏳ Planned |
-| **Phase 4** | Gold Star Schema (`dim_*`, `fct_*`, `ml_features_sma`) & Power BI integration | ⏳ Planned |
+| **Phase 2** | Unity Catalog PSA, `parse_arcotel_date`, `clean_arcotel_bigint`, Bronze views & **Silver Raw Vault (`silver_glb_rv` + `silver_sma_rv`)** | ✅ Completed |
+| **Phase 3** | **Silver Business Vault (`pit_operadora_mensual` brand audit, `bsat_sma_*`), DQ 2-tier gates (`257/257` dbt checks) & auto `cd_prd.yml`** | ✅ Completed |
+| **Phase 4** | Gold Star Schema (`dim_*`, `fct_*`, `ml_features_sma`) & Power BI integration | ⏳ Next |
 | **Phase 5** | Time-series forecasting (Prophet / XGBoost), MLflow tracking & FastAPI container | ⏳ Planned |
 
 ---
@@ -138,8 +149,14 @@ set -a && source .env && set +a
 # Verify Databricks connection (catalog: ec_telecom_dev)
 dbt debug --profiles-dir docker --target dev
 
-# Build & test Bronze layer
+# Build & test full DAG (Seeds + Bronze + Silver RV/BV + DQ)
+dbt build --profiles-dir docker --target dev
+
+# Or run by canonical layer tag
 dbt build --select tag:layer:bronze --profiles-dir docker --target dev
+dbt build --select tag:layer:silver_rv --profiles-dir docker --target dev
+dbt build --select tag:layer:silver_bv --profiles-dir docker --target dev
+dbt build --select tag:layer:dq --profiles-dir docker --target dev
 
 # Preview Bronze output directly from CLI
 dbt show --select raw_sma_lineas_servicio --limit 10 --profiles-dir docker --target dev
@@ -171,6 +188,7 @@ docker run --rm --env-file .env ec-telecom-platform \
 ec-telecom-data-platform/
 ├── .github/workflows/
 │   ├── ci_pr.yml                          # PR quality gates (branch, flake8, pytest, dbt parse & QAS)
+│   ├── cd_prd.yml                         # Automatic PRD dbt deployment on merge to main
 │   └── monthly_pipeline.yml               # Scheduled monthly ingestion + dbt build
 ├── config/
 │   └── sources.yml                        # Metadata-driven ARCOTEL source catalog
@@ -179,15 +197,20 @@ ec-telecom-data-platform/
 ├── docker/
 │   └── profiles.yml                       # dbt Databricks profiles (ec_telecom_{dev,qas,prd})
 ├── macros/
+│   ├── clean_arcotel_bigint.sql           # HALF_UP rounding to BIGINT eliminating Excel float noise
 │   ├── clean_null_or_empty.sql            # Null/empty string sanitizer
 │   ├── custom_schema.sql                  # Clean schema resolution under catalog-per-env
 │   └── parse_arcotel_date.sql             # ANSI-safe ARCOTEL period parser -> DATE
+├── seeds/
+│   ├── seed_operadora_marca_historia.csv  # Versioned brand & corporate ownership audit history
+│   └── schema.yml                         # Seed data tests
 ├── models/
 │   ├── sources/sources.yml                # Unity Catalog PSA source declarations
 │   ├── bronze/sma/                        # 4 Bronze views (raw_sma_*) + 28 schema tests
-│   ├── silver/sma/{rv,bv}/                # Data Vault 2.0 Raw Vault & Business Vault
-│   ├── gold/sma/                          # Star Schema marts & ML feature tables
-│   └── dq/                                # Business data quality audits
+│   ├── silver/glb/{rv,bv}/                # Global Hubs, brand history Sat, as_of_date & PIT
+│   ├── silver/sma/{rv,bv}/                # SMA Raw Vault (stg, hubs, links, sats) & Business Satellites
+│   ├── gold/sma/                          # Star Schema marts & ML feature tables (Phase 4)
+│   └── dq/                                # 2-tier cross-file reconciliation, share & continuity audits
 ├── pipelines/arcotel/
 │   ├── scraper.py                         # Dynamic DOM scraper & Office Viewer unwrapper
 │   ├── parser.py                          # Multilevel Excel parser & Snappy Parquet serializer
