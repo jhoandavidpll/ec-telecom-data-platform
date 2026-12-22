@@ -1,15 +1,15 @@
 {{
     config(
         materialized='incremental',
-        schema=var('silver_rv_schema', 'silver_rv'),
-        tags=['layer:silver_rv', 'domain:sma', 'model:hub_periodo']
+        schema=var('silver_glb_rv_schema', 'silver_glb_rv'),
+        tags=['layer:silver_rv', 'domain:glb', 'model:hub_periodo']
     )
 }}
 
 /*
-  Hub Raw Vault (AutomateDV):
-  Entidad de período de corte regulatorio mensual reportado por ARCOTEL (fecha_corte).
-  Carga multi-fuente desde las 4 vistas de staging de SMA.
+  Hub Raw Vault Global (AutomateDV):
+  Entidad transversal de período de corte regulatorio mensual reportado por ARCOTEL
+  (fecha_corte). Carga multi-fuente desde las 4 vistas de staging de SMA.
 */
 
 {%- set yaml_metadata -%}

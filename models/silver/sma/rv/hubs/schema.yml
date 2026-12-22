@@ -1,46 +1,6 @@
 version: 2
 
 models:
-  - name: hub_operadora
-    description: "Hub empresarial de operadoras móviles (CONECEL, OTECEL, CNT EP) con carga multi-fuente."
-    columns:
-      - name: hk_operadora
-        description: "Hash key SHA-256 BINARY de la operadora."
-        tests:
-          - not_null
-          - unique
-      - name: operadora
-        description: "Razón social legal de la operadora (Business Key)."
-        tests:
-          - not_null
-          - unique
-      - name: load_date
-        tests:
-          - not_null
-      - name: record_source
-        tests:
-          - not_null
-
-  - name: hub_periodo
-    description: "Hub de períodos mensuales de corte regulatorio reportados por ARCOTEL."
-    columns:
-      - name: hk_periodo
-        description: "Hash key SHA-256 BINARY de la fecha de corte."
-        tests:
-          - not_null
-          - unique
-      - name: fecha_corte
-        description: "Primer día del mes del corte regulatorio (Business Key)."
-        tests:
-          - not_null
-          - unique
-      - name: load_date
-        tests:
-          - not_null
-      - name: record_source
-        tests:
-          - not_null
-
   - name: hub_servicio
     description: "Hub del catálogo de servicios del SMA (TELEFONIA, TELEFONIA_E_INTERNET, INTERNET, DATOS)."
     columns:

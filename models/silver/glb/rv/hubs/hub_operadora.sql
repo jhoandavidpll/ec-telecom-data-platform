@@ -1,14 +1,15 @@
 {{
     config(
         materialized='incremental',
-        schema=var('silver_rv_schema', 'silver_rv'),
-        tags=['layer:silver_rv', 'domain:sma', 'model:hub_operadora']
+        schema=var('silver_glb_rv_schema', 'silver_glb_rv'),
+        tags=['layer:silver_rv', 'domain:glb', 'model:hub_operadora']
     )
 }}
 
 /*
-  Hub Raw Vault (AutomateDV):
-  Entidad core empresarial: operadora móvil (CONECEL, OTECEL, CNT EP).
+  Hub Raw Vault Global (AutomateDV):
+  Entidad core empresarial transversal a todos los dominios ARCOTEL:
+  operadora móvil (CONECEL, OTECEL, CNT EP).
   Carga multi-fuente desde las 3 vistas de staging por operadora.
 */
 

@@ -1,7 +1,7 @@
 {{
     config(
         materialized='incremental',
-        schema=var('silver_rv_schema', 'silver_rv'),
+        schema=var('silver_sma_rv_schema', 'silver_sma_rv'),
         tags=['layer:silver_rv', 'domain:sma', 'model:sat_lineas_servicio']
     )
 }}
