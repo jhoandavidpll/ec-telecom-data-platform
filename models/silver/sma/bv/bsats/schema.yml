@@ -1,0 +1,104 @@
+version: 2
+
+models:
+  - name: bsat_sma_operadora_mensual
+    description: "Business Satellite SMA con líneas totales, market share %, variación MoM/YoY y marca vigente (vía PIT) por operadora y mes."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_operadora
+              - hk_periodo
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: operadora
+        tests:
+          - not_null
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: marca_comercial_vigente
+        tests:
+          - not_null
+      - name: lineas_activas_operadora
+        tests:
+          - not_null
+      - name: market_share_pct
+        tests:
+          - not_null
+
+  - name: bsat_sma_tecnologia_adopcion
+    description: "Business Satellite SMA con agregación de líneas por generación tecnológica (2G, 3G, 4G, 5G) y adopción de banda ancha móvil por operadora y mes."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_operadora
+              - hk_periodo
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: total_lineas_tecnologia
+        tests:
+          - not_null
+      - name: pct_banda_ancha_movil
+        tests:
+          - not_null
+
+  - name: bsat_sma_modalidad_mix
+    description: "Business Satellite SMA con mix comercial (Prepago, Pospago, TTUP) y ratio Prepago/Pospago por operadora y mes."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_operadora
+              - hk_periodo
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: total_lineas_modalidad
+        tests:
+          - not_null
+      - name: pct_prepago
+        tests:
+          - not_null
+      - name: pct_pospago
+        tests:
+          - not_null
