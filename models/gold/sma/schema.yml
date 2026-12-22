@@ -1,0 +1,304 @@
+version: 2
+
+models:
+  - name: dim_fecha
+    description: "Dimensión calendario mensual del SMA derivada de hub_periodo."
+    columns:
+      - name: hk_periodo
+        tests:
+          - not_null
+          - unique
+      - name: fecha_corte
+        tests:
+          - not_null
+          - unique
+      - name: anio
+        tests:
+          - not_null
+      - name: mes
+        tests:
+          - not_null
+
+  - name: dim_operadora
+    description: "Dimensión ejecutiva (as-is) de operadoras móviles con marca comercial actual (Claro, Tigo, CNT)."
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+          - unique
+      - name: operadora
+        tests:
+          - not_null
+          - unique
+      - name: marca_actual
+        tests:
+          - not_null
+      - name: grupo_controlador_actual
+        tests:
+          - not_null
+
+  - name: dim_operadora_historia
+    description: "Dimensión SCD2 auditable (as-was) con el historial de rebrandings y control societario de operadoras."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_operadora
+              - effective_from
+    columns:
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_operadora')
+                field: hk_operadora
+      - name: marca_comercial
+        tests:
+          - not_null
+      - name: grupo_controlador
+        tests:
+          - not_null
+      - name: effective_from
+        tests:
+          - not_null
+
+  - name: dim_servicio
+    description: "Dimensión de categorías de servicio del SMA."
+    columns:
+      - name: hk_servicio
+        tests:
+          - not_null
+          - unique
+      - name: servicio
+        tests:
+          - not_null
+          - unique
+      - name: nombre_servicio
+        tests:
+          - not_null
+
+  - name: dim_modalidad
+    description: "Dimensión de modalidades comerciales del SMA (Prepago, Pospago, TTUP)."
+    columns:
+      - name: hk_modalidad
+        tests:
+          - not_null
+          - unique
+      - name: modalidad
+        tests:
+          - not_null
+          - unique
+      - name: nombre_modalidad
+        tests:
+          - not_null
+
+  - name: dim_tecnologia
+    description: "Dimensión de tecnologías de acceso móvil del SMA con agrupación generacional 2G/3G/4G/5G."
+    columns:
+      - name: hk_tecnologia
+        tests:
+          - not_null
+          - unique
+      - name: tecnologia
+        tests:
+          - not_null
+          - unique
+      - name: generacion_tecnologica
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['2G', '3G', '4G', '5G']
+
+  - name: fct_lineas_activas_servicio
+    description: "Tabla de hechos Gold de líneas activas del SMA por período, operadora y servicio."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_periodo
+              - hk_operadora
+              - hk_servicio
+    columns:
+      - name: hk_lineas_servicio
+        tests:
+          - not_null
+          - unique
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: hk_periodo
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_operadora')
+                field: hk_operadora
+      - name: hk_servicio
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_servicio')
+                field: hk_servicio
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: marca_comercial_en_corte
+        tests:
+          - not_null
+
+  - name: fct_lineas_activas_modalidad
+    description: "Tabla de hechos Gold de líneas activas del SMA por período, operadora y modalidad."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_periodo
+              - hk_operadora
+              - hk_modalidad
+    columns:
+      - name: hk_lineas_modalidad
+        tests:
+          - not_null
+          - unique
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: hk_periodo
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_operadora')
+                field: hk_operadora
+      - name: hk_modalidad
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_modalidad')
+                field: hk_modalidad
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: marca_comercial_en_corte
+        tests:
+          - not_null
+
+  - name: fct_lineas_activas_tecnologia
+    description: "Tabla de hechos Gold de líneas activas del SMA por período, operadora y tecnología."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_periodo
+              - hk_operadora
+              - hk_tecnologia
+    columns:
+      - name: hk_lineas_tecnologia
+        tests:
+          - not_null
+          - unique
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: hk_periodo
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_operadora')
+                field: hk_operadora
+      - name: hk_tecnologia
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tecnologia')
+                field: hk_tecnologia
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: marca_comercial_en_corte
+        tests:
+          - not_null
+
+  - name: fct_resumen_mensual_sma
+    description: "Tabla de hechos ejecutiva consolidada por período y operadora para KPIs de Power BI."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - hk_periodo
+              - hk_operadora
+    columns:
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: hk_periodo
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_operadora')
+                field: hk_operadora
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: lineas_activas_operadora
+        tests:
+          - not_null
+      - name: market_share_pct
+        tests:
+          - not_null
+
+  - name: ml_features_sma
+    description: "Feature table Gold para entrenamiento de series temporales SMA (lags, medias móviles sin leakage, estacionalidad y mix)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - fecha_corte
+              - hk_operadora
+    columns:
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: hk_periodo
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_operadora')
+                field: hk_operadora
+      - name: fecha_corte
+        tests:
+          - not_null
+      - name: indice_tiempo_meses
+        tests:
+          - not_null
+      - name: lineas_activas_operadora
+        tests:
+          - not_null

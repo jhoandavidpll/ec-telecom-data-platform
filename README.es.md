@@ -64,13 +64,13 @@ Dentro de cada catálogo `ec_telecom_<env>`, los esquemas son idénticos y tiene
 | `silver_sma_rv` | dbt + AutomateDV | Vistas (`v_stg_*`) y Delta Incremental | Raw Vault del dominio SMA (`hub_servicio`, `hub_modalidad`, `hub_tecnologia`, `link_lineas_*`, `sat_*`) |
 | `silver_sma_bv` | dbt + AutomateDV | Tablas Delta | Business Vault SMA (`bsat_sma_operadora_mensual`, `bsat_sma_tecnologia_adopcion`, `bsat_sma_modalidad_mix`) |
 | `dq` | dbt | Vistas y Tests en 2 Niveles | Reconciliación cruzada entre archivos, suma de market share ≈ 100% y continuidad mensual |
-| `gold_sma` | dbt | Tablas Delta | Esquema Estrella (`dim_*`, `fct_*`) para Power BI y tablas de features `ml_*` *(Fase 4)* |
+| `gold_sma` | dbt | Tablas Delta | Esquema Estrella (`6` `dim_*`, `4` `fct_*`) para Power BI y `ml_features_sma` sin data leakage |
 
 ---
 
 ## Aspectos de Ingeniería Destacados
 
-- **Scraping Dinámico Metadata-Driven ([config/sources.yml](config/sources.yml)):** Descubre enlaces `.xlsx` directamente desde el DOM de WordPress (sin asumir URLs por fecha) y decodifica enlaces envueltos por el visor de Office (`view.officeapps.live.com`).
+- **Scraping Dinámico Metadata-Driven ([config/sources.yml](config/sources.yml)):** Descubre enlaces `.xlsx` directamente desde el DOM de WordPress, decodifica enlaces del visor de Office (`view.officeapps.live.com`) y selecciona el corte más reciente real parseando `(año, mes)` (`ArcotelScraper.select_latest_link()`) sin depender del orden del DOM.
 - **Parser Excel Multinivel en Memoria ([pipelines/arcotel/parser.py](pipelines/arcotel/parser.py)):** Detecta dinámicamente la fila de cabecera, aplana encabezados combinados de 2 niveles, sanea tipos mixtos para Arrow/Parquet, normaliza columnas a `snake_case` y agrega metadatos de auditoría (`load_date`, `record_source`, `source_file`).
 - **Unity Catalog Volumes + Files API ([pipelines/arcotel/databricks_uploader.py](pipelines/arcotel/databricks_uploader.py)):** Migrado desde DBFS legado (`/FileStore`) hacia Unity Catalog Volumes vía `PUT /api/2.0/fs/files/Volumes/...`, con idempotencia vía `HEAD` y fallback local (`--local`) 100% Zero-Cloud.
 - **Registro Automático Delta ([pipelines/arcotel/delta_registrar.py](pipelines/arcotel/delta_registrar.py)):** Usa `databricks-sql-connector` y `read_files(..., format => 'parquet')` para registrar las tablas Delta del PSA directamente desde CLI y GitHub Actions sin depender de notebooks manuales.
@@ -82,8 +82,11 @@ Dentro de cada catálogo `ec_telecom_<env>`, los esquemas son idénticos y tiene
   - Hashes nativos **SHA-256 `BINARY`** de 32 bytes (`UNHEX(SHA2(..., 256))`), Hubs globales multi-fuente (`silver_glb_rv`) separados del Raw Vault de dominio (`silver_sma_rv`), y columnas `source_file`/`periodo_raw` fuera del `hashdiff` para evitar falsos cambios históricos en cargas mensuales.
   - **Auditoría Point-In-Time (PIT) de marcas y control societario** (`seed_operadora_marca_historia` $\rightarrow$ `sat_operadora_marca` $\rightarrow$ `pit_operadora_mensual`) que documenta los rebrandings reales de Ecuador (*as-was* y *as-is*): `CONECEL` (`Porta` $\rightarrow$ `Claro` en feb 2011) y `OTECEL` (`Movistar / Tuenti` [Telefónica] $\rightarrow$ adquisición Millicom en oct 2025 $\rightarrow$ rebranding nacional a `Tigo` en oct 2026).
   - **Gates de Calidad DQ en 2 Niveles (`models/dq/`):** reconcilia totales entre los 3 Excels independientes de ARCOTEL (`1.1.1`, `1.1.2`, `1.1.3`), detectando 5 discrepancias reales de origen como `WARN` auditable (`<= 2%`) mientras bloquea fallos críticos (`> 2%`) como `ERROR`, además de validar suma de market share ≈ 100% y continuidad mensual.
+- **Capa Gold Esquema Estrella y Feature Store ML sin Leakage (`models/gold/sma/`):**
+  - `6` dimensiones (`dim_fecha`, `dim_operadora` *as-is*, `dim_operadora_historia` SCD2 *as-was*, `dim_servicio`, `dim_modalidad`, `dim_tecnologia` con clasificación 2G/3G/4G/5G) + `4` tablas de hechos (`fct_lineas_activas_*`, `fct_resumen_mensual_sma`) construidas estrictamente desde Silver para consumo directo en Power BI.
+  - `ml_features_sma`: tabla de features de series temporales con lags (`1m/3m/6m/12m`), medias móviles estrictamente pasadas (`ROWS BETWEEN N PRECEDING AND 1 PRECEDING` sin data leakage), estacionalidad trigonométrica (`sin_mes`/`cos_mes`), mix comercial/tecnológico e indicadores macro.
 - **CI/CD Automatizado y Aislamiento por Ambientes (`.github/workflows/`):**
-  - [ci_pr.yml](.github/workflows/ci_pr.yml): valida nombres de rama, Conventional Commits (`pre-commit`), `flake8`, suite unitaria `pytest` (`13` tests sin nube), `dbt parse` y `dbt build --target qas` (`environment: qas`).
+  - [ci_pr.yml](.github/workflows/ci_pr.yml): valida nombres de rama, Conventional Commits (`pre-commit`), `flake8`, suite unitaria `pytest` (`14` tests sin nube), `dbt parse` y `dbt build --target qas` (`environment: qas`).
   - [cd_prd.yml](.github/workflows/cd_prd.yml): despliega automáticamente `dbt build --target prd` (`environment: prd`) en cada merge a `main` con control de concurrencia sin cancelación.
   - [monthly_pipeline.yml](.github/workflows/monthly_pipeline.yml): ingesta mensual programada de ARCOTEL + `dbt build --target prd` (también ejecutable bajo demanda vía `workflow_dispatch`).
 
@@ -97,8 +100,8 @@ Dentro de cada catálogo `ec_telecom_<env>`, los esquemas son idénticos y tiene
 | **Fase 1** | Scraper ARCOTEL metadata-driven, parser Excel multinivel, Parquet y tests unitarios | ✅ Completada |
 | **Fase 2** | Unity Catalog PSA, `parse_arcotel_date`, `clean_arcotel_bigint`, vistas Bronze y **Silver Raw Vault (`silver_glb_rv` + `silver_sma_rv`)** | ✅ Completada |
 | **Fase 3** | **Silver Business Vault (`pit_operadora_mensual` auditoría de marca, `bsat_sma_*`), gates DQ (`257/257` checks dbt) y `cd_prd.yml` automático** | ✅ Completada |
-| **Fase 4** | Capa Gold Esquema Estrella (`dim_*`, `fct_*`, `ml_features_sma`) e integración Power BI | ⏳ Siguiente |
-| **Fase 5** | Pronósticos de series temporales (Prophet / XGBoost), tracking en MLflow y API FastAPI | ⏳ Planificada |
+| **Fase 4** | **Capa Gold Esquema Estrella (`6` `dim_*`, `4` `fct_*`, `ml_features_sma` sin leakage) listo para Power BI** | ✅ Completada |
+| **Fase 5** | Pronósticos de series temporales (Prophet / XGBoost), tracking en MLflow y API FastAPI | ⏳ Siguiente |
 
 ---
 
@@ -157,6 +160,7 @@ dbt build --select tag:layer:bronze --profiles-dir docker --target dev
 dbt build --select tag:layer:silver_rv --profiles-dir docker --target dev
 dbt build --select tag:layer:silver_bv --profiles-dir docker --target dev
 dbt build --select tag:layer:dq --profiles-dir docker --target dev
+dbt build --select tag:layer:gold --profiles-dir docker --target dev
 
 # Previsualizar resultados Bronze directo desde la terminal
 dbt show --select raw_sma_lineas_servicio --limit 10 --profiles-dir docker --target dev
@@ -209,7 +213,7 @@ ec-telecom-data-platform/
 │   ├── bronze/sma/                        # 4 vistas Bronze (raw_sma_*) + 28 tests en schema.yml
 │   ├── silver/glb/{rv,bv}/                # Hubs globales, Sat histórico de marcas, as_of_date y PIT
 │   ├── silver/sma/{rv,bv}/                # Raw Vault SMA (stg, hubs, links, sats) y Business Satellites
-│   ├── gold/sma/                          # Esquema Estrella y tablas de features ML (Fase 4)
+│   ├── gold/sma/                          # 6 dim_*, 4 fct_*, ml_features_sma + tests Star Schema
 │   └── dq/                                # Auditorías DQ (reconciliación, market share y continuidad)
 ├── pipelines/arcotel/
 │   ├── scraper.py                         # Scraping dinámico DOM y decodificación Office Viewer
