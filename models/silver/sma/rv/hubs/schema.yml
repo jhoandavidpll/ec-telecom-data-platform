@@ -1,0 +1,102 @@
+version: 2
+
+models:
+  - name: hub_operadora
+    description: "Hub empresarial de operadoras móviles (CONECEL, OTECEL, CNT EP) con carga multi-fuente."
+    columns:
+      - name: hk_operadora
+        description: "Hash key SHA-256 BINARY de la operadora."
+        tests:
+          - not_null
+          - unique
+      - name: operadora
+        description: "Razón social legal de la operadora (Business Key)."
+        tests:
+          - not_null
+          - unique
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: hub_periodo
+    description: "Hub de períodos mensuales de corte regulatorio reportados por ARCOTEL."
+    columns:
+      - name: hk_periodo
+        description: "Hash key SHA-256 BINARY de la fecha de corte."
+        tests:
+          - not_null
+          - unique
+      - name: fecha_corte
+        description: "Primer día del mes del corte regulatorio (Business Key)."
+        tests:
+          - not_null
+          - unique
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: hub_servicio
+    description: "Hub del catálogo de servicios del SMA (TELEFONIA, TELEFONIA_E_INTERNET, INTERNET, DATOS)."
+    columns:
+      - name: hk_servicio
+        description: "Hash key SHA-256 BINARY del servicio."
+        tests:
+          - not_null
+          - unique
+      - name: servicio
+        description: "Categoría de servicio del SMA (Business Key)."
+        tests:
+          - not_null
+          - unique
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: hub_modalidad
+    description: "Hub del catálogo de modalidades comerciales del SMA (PREPAGO, POSPAGO, TTUP)."
+    columns:
+      - name: hk_modalidad
+        description: "Hash key SHA-256 BINARY de la modalidad."
+        tests:
+          - not_null
+          - unique
+      - name: modalidad
+        description: "Modalidad comercial (Business Key)."
+        tests:
+          - not_null
+          - unique
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: hub_tecnologia
+    description: "Hub del catálogo de tecnologías de acceso móvil del SMA (CDMA, GSM, UMTS, HSPA, LTE, 5G)."
+    columns:
+      - name: hk_tecnologia
+        description: "Hash key SHA-256 BINARY de la tecnología."
+        tests:
+          - not_null
+          - unique
+      - name: tecnologia
+        description: "Tecnología de red móvil (Business Key)."
+        tests:
+          - not_null
+          - unique
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null

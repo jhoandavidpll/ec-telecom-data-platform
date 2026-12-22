@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: link_lineas_servicio
+    description: "Link Raw Vault que conecta operadora, servicio y período de corte (ARCOTEL 1.1.1)."
+    columns:
+      - name: hk_lineas_servicio
+        description: "Hash key SHA-256 BINARY del Link (operadora, servicio, fecha_corte)."
+        tests:
+          - not_null
+          - unique
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: hk_servicio
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_servicio')
+                field: hk_servicio
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: link_lineas_modalidad
+    description: "Link Raw Vault que conecta operadora, modalidad y período de corte (ARCOTEL 1.1.2)."
+    columns:
+      - name: hk_lineas_modalidad
+        description: "Hash key SHA-256 BINARY del Link (operadora, modalidad, fecha_corte)."
+        tests:
+          - not_null
+          - unique
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: hk_modalidad
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_modalidad')
+                field: hk_modalidad
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
+
+  - name: link_lineas_tecnologia
+    description: "Link Raw Vault que conecta operadora, tecnología y período de corte (ARCOTEL 1.1.3)."
+    columns:
+      - name: hk_lineas_tecnologia
+        description: "Hash key SHA-256 BINARY del Link (operadora, tecnologia, fecha_corte)."
+        tests:
+          - not_null
+          - unique
+      - name: hk_operadora
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_operadora')
+                field: hk_operadora
+      - name: hk_tecnologia
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_tecnologia')
+                field: hk_tecnologia
+      - name: hk_periodo
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('hub_periodo')
+                field: hk_periodo
+      - name: load_date
+        tests:
+          - not_null
+      - name: record_source
+        tests:
+          - not_null
