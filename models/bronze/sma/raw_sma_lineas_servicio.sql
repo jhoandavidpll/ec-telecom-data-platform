@@ -13,7 +13,8 @@
 
   Responsabilidades:
     - Parsear fecha_corte con parse_arcotel_date() y filtrar filas residuales de pie de página (CNT).
-    - Castear columnas numéricas con TRY_CAST(... AS DOUBLE) (conecel_telefonia llega como STRING).
+    - Castear y redondear conteos de líneas a BIGINT con clean_arcotel_bigint() (elimina ruido
+      flotante y decimales de fórmulas Excel; conecel_telefonia llega como STRING).
     - Despivotear de formato ancho a formato largo preservando nombres legales de operadoras
       (CONECEL, OTECEL, CNT EP) para el Raw Vault y metadatos de auditoría.
     - Las métricas nacionales (población, densidad, total nacional) se separan en
@@ -24,18 +25,18 @@ WITH source_raw AS (
     SELECT
         TRIM(CAST(mes_ano AS STRING)) AS periodo_raw,
         {{ parse_arcotel_date('mes_ano') }} AS fecha_corte,
-        TRY_CAST(conecel_telefonia AS DOUBLE) AS conecel_telefonia,
-        TRY_CAST(conecel_telefonia_e_internet AS DOUBLE) AS conecel_telefonia_e_internet,
-        TRY_CAST(conecel_internet AS DOUBLE) AS conecel_internet,
-        TRY_CAST(conecel_datos AS DOUBLE) AS conecel_datos,
-        TRY_CAST(otecel_telefonia AS DOUBLE) AS otecel_telefonia,
-        TRY_CAST(otecel_telefonia_e_internet AS DOUBLE) AS otecel_telefonia_e_internet,
-        TRY_CAST(otecel_internet AS DOUBLE) AS otecel_internet,
-        TRY_CAST(otecel_datos AS DOUBLE) AS otecel_datos,
-        TRY_CAST(cnt_telefonia AS DOUBLE) AS cnt_telefonia,
-        TRY_CAST(cnt_telefonia_e_internet AS DOUBLE) AS cnt_telefonia_e_internet,
-        TRY_CAST(cnt_internet AS DOUBLE) AS cnt_internet,
-        TRY_CAST(cnt_datos AS DOUBLE) AS cnt_datos,
+        {{ clean_arcotel_bigint('conecel_telefonia') }} AS conecel_telefonia,
+        {{ clean_arcotel_bigint('conecel_telefonia_e_internet') }} AS conecel_telefonia_e_internet,
+        {{ clean_arcotel_bigint('conecel_internet') }} AS conecel_internet,
+        {{ clean_arcotel_bigint('conecel_datos') }} AS conecel_datos,
+        {{ clean_arcotel_bigint('otecel_telefonia') }} AS otecel_telefonia,
+        {{ clean_arcotel_bigint('otecel_telefonia_e_internet') }} AS otecel_telefonia_e_internet,
+        {{ clean_arcotel_bigint('otecel_internet') }} AS otecel_internet,
+        {{ clean_arcotel_bigint('otecel_datos') }} AS otecel_datos,
+        {{ clean_arcotel_bigint('cnt_telefonia') }} AS cnt_telefonia,
+        {{ clean_arcotel_bigint('cnt_telefonia_e_internet') }} AS cnt_telefonia_e_internet,
+        {{ clean_arcotel_bigint('cnt_internet') }} AS cnt_internet,
+        {{ clean_arcotel_bigint('cnt_datos') }} AS cnt_datos,
         CAST(load_date AS TIMESTAMP) AS load_date,
         TRIM(CAST(record_source AS STRING)) AS record_source,
         TRIM(CAST(source_file AS STRING)) AS source_file

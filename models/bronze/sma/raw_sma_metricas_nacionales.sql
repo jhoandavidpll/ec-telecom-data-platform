@@ -18,9 +18,9 @@
 SELECT
     {{ parse_arcotel_date('mes_ano') }} AS fecha_corte,
     TRIM(CAST(mes_ano AS STRING)) AS periodo_raw,
-    TRY_CAST(total_nacional_de_lineas_activas AS DOUBLE) AS total_nacional_lineas_activas,
-    TRY_CAST(poblacion_nacional AS DOUBLE) AS poblacion_nacional,
-    TRY_CAST(densidad_nacional_de_lineas_activas AS DOUBLE) AS densidad_nacional_lineas_activas,
+    {{ clean_arcotel_bigint('total_nacional_de_lineas_activas') }} AS total_nacional_lineas_activas,
+    {{ clean_arcotel_bigint('poblacion_nacional') }} AS poblacion_nacional,
+    TRY_CAST({{ clean_null_or_empty('densidad_nacional_de_lineas_activas') }} AS DOUBLE) AS densidad_nacional_lineas_activas,
     CAST(load_date AS TIMESTAMP) AS load_date,
     TRIM(CAST(record_source AS STRING)) AS record_source,
     TRIM(CAST(source_file AS STRING)) AS source_file
